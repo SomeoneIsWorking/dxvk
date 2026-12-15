@@ -83,7 +83,17 @@ namespace dxvk::vk {
   
   
   PFN_vkVoidFunction DeviceLoader::sym(const char* name) const {
-    return m_getDeviceProcAddr(m_device, name);
+    PFN_vkVoidFunction fn = m_getDeviceProcAddr(m_device, name);
+
+    // A Vulkan 1.2 device offers 1.3 commands under their extension names
+    for (const char* suffix : { "KHR", "EXT" }) {
+      if (fn)
+        break;
+
+      fn = m_getDeviceProcAddr(m_device, str::format(name, suffix).c_str());
+    }
+
+    return fn;
   }
   
   

@@ -349,8 +349,8 @@ namespace dxvk {
       Logger::warn(str::format(
         "DXVK: No adapters found. Please check your device filter settings\n"
         "and Vulkan drivers. A Vulkan ",
-        VK_API_VERSION_MAJOR(DxvkVulkanApiVersion), ".",
-        VK_API_VERSION_MINOR(DxvkVulkanApiVersion), " capable setup is required."));
+        VK_API_VERSION_MAJOR(DxvkVulkanMinDeviceVersion), ".",
+        VK_API_VERSION_MINOR(DxvkVulkanMinDeviceVersion), " capable setup is required."));
       return false;
     }
 

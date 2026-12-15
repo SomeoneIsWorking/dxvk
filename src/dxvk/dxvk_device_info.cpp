@@ -12,8 +12,7 @@ namespace dxvk {
 
   #define CORE_VERSIONS                            \
     HANDLE_CORE(vk11);                             \
-    HANDLE_CORE(vk12);                             \
-    HANDLE_CORE(vk13);
+    HANDLE_CORE(vk12);
 
   #define EXTENSIONS_WITH_FEATURES                 \
     HANDLE_EXT(extAttachmentFeedbackLoopLayout);   \
@@ -25,11 +24,14 @@ namespace dxvk {
     HANDLE_EXT(extDescriptorBuffer);               \
     HANDLE_EXT(extDescriptorHeap);                 \
     HANDLE_EXT(extDynamicRenderingUnusedAttachments); \
+    HANDLE_EXT(extExtendedDynamicState);           \
+    HANDLE_EXT(extExtendedDynamicState2);          \
     HANDLE_EXT(extExtendedDynamicState3);          \
     HANDLE_EXT(extFragmentShaderInterlock);        \
     HANDLE_EXT(extFullScreenExclusive);            \
     HANDLE_EXT(extGraphicsPipelineLibrary);        \
     HANDLE_EXT(extHdrMetadata);                    \
+    HANDLE_EXT(extInlineUniformBlock);             \
     HANDLE_EXT(extLineRasterization);              \
     HANDLE_EXT(extMemoryBudget);                   \
     HANDLE_EXT(extMemoryPriority);                 \
@@ -39,18 +41,22 @@ namespace dxvk {
     HANDLE_EXT(extPresentTiming);                  \
     HANDLE_EXT(extRobustness2);                    \
     HANDLE_EXT(extSampleLocations);                \
+    HANDLE_EXT(extShaderDemoteToHelperInvocation); \
     HANDLE_EXT(extShaderModuleIdentifier);         \
     HANDLE_EXT(extShaderStencilExport);            \
+    HANDLE_EXT(extSubgroupSizeControl);            \
     HANDLE_EXT(extSwapchainMaintenance1);          \
     HANDLE_EXT(extTransformFeedback);              \
     HANDLE_EXT(extVertexAttributeDivisor);         \
     HANDLE_EXT(khrCalibratedTimestamps);           \
     HANDLE_EXT(khrDeviceFault);                    \
+    HANDLE_EXT(khrDynamicRendering);               \
     HANDLE_EXT(khrDynamicRenderingLocalRead);      \
     HANDLE_EXT(khrExternalMemoryWin32);            \
     HANDLE_EXT(khrExternalSemaphoreWin32);         \
     HANDLE_EXT(khrIncrementalPresent);             \
     HANDLE_EXT(khrLoadStoreOpNone);                \
+    HANDLE_EXT(khrMaintenance4);                   \
     HANDLE_EXT(khrMaintenance5);                   \
     HANDLE_EXT(khrMaintenance6);                   \
     HANDLE_EXT(khrMaintenance7);                   \
@@ -69,8 +75,10 @@ namespace dxvk {
     HANDLE_EXT(khrSwapchain);                      \
     HANDLE_EXT(khrSwapchainMaintenance1);          \
     HANDLE_EXT(khrSwapchainMutableFormat);         \
+    HANDLE_EXT(khrSynchronization2);               \
     HANDLE_EXT(khrUnifiedImageLayouts);            \
     HANDLE_EXT(khrWin32KeyedMutex);                \
+    HANDLE_EXT(khrZeroInitializeWorkgroupMemory);  \
     HANDLE_EXT(amdBufferMarker);                   \
     HANDLE_EXT(amdMixedAttachmentSamples);         \
     HANDLE_EXT(nvDeviceDiagnosticCheckpoints);     \
@@ -88,13 +96,16 @@ namespace dxvk {
     HANDLE_EXT(extDescriptorHeap);                 \
     HANDLE_EXT(extExtendedDynamicState3);          \
     HANDLE_EXT(extGraphicsPipelineLibrary);        \
+    HANDLE_EXT(extInlineUniformBlock);             \
     HANDLE_EXT(extLineRasterization);              \
     HANDLE_EXT(extMultiDraw);                      \
     HANDLE_EXT(extRobustness2);                    \
     HANDLE_EXT(extSampleLocations);                \
+    HANDLE_EXT(extSubgroupSizeControl);            \
     HANDLE_EXT(extTransformFeedback);              \
     HANDLE_EXT(extVertexAttributeDivisor);         \
     HANDLE_EXT(khrDeviceFault);                    \
+    HANDLE_EXT(khrMaintenance4);                   \
     HANDLE_EXT(khrMaintenance5);                   \
     HANDLE_EXT(khrMaintenance6);                   \
     HANDLE_EXT(khrMaintenance7);                   \
@@ -112,12 +123,13 @@ namespace dxvk {
     auto vk = instance.vki();
     vk->vkGetPhysicalDeviceProperties(adapter, &m_properties.core.properties);
 
-    if (m_properties.core.properties.apiVersion < DxvkVulkanApiVersion)
+    if (m_properties.core.properties.apiVersion < DxvkVulkanMinDeviceVersion)
       return;
 
     initSupportedExtensions(instance, adapter, deviceInfo);
     initSupportedFeatures(instance, adapter, deviceInfo);
     initDeviceProperties(instance, adapter, deviceInfo);
+    promoteCore13Extensions();
     initQueueProperties(instance, adapter, deviceInfo);
     initMemoryProperties(instance, adapter);
 
@@ -394,6 +406,8 @@ namespace dxvk {
           f.extensionSupported->specVersion = std::max(1u, iter->specVersion);
       }
     }
+
+    dropPromotedCore13Extensions();
   }
 
 
@@ -417,6 +431,9 @@ namespace dxvk {
 
       CORE_VERSIONS
       EXTENSIONS_WITH_FEATURES
+
+      if (hasCore13())
+        HANDLE_CORE(vk13);
 
       #undef HANDLE_CORE
       #undef HANDLE_EXT
@@ -789,10 +806,10 @@ namespace dxvk {
 
 
   std::optional<std::string> DxvkDeviceCapabilities::checkDeviceCompatibility() {
-    if (m_properties.core.properties.apiVersion < DxvkVulkanApiVersion) {
+    if (m_properties.core.properties.apiVersion < DxvkVulkanMinDeviceVersion) {
       return str::format("Device does not support Vulkan ",
-        VK_API_VERSION_MAJOR(DxvkVulkanApiVersion), ".",
-        VK_API_VERSION_MINOR(DxvkVulkanApiVersion));
+        VK_API_VERSION_MAJOR(DxvkVulkanMinDeviceVersion), ".",
+        VK_API_VERSION_MINOR(DxvkVulkanMinDeviceVersion));
     }
 
     if (m_queueMapping.graphics.family == VK_QUEUE_FAMILY_IGNORED)
@@ -829,6 +846,9 @@ namespace dxvk {
     CORE_VERSIONS
     EXTENSIONS_WITH_FEATURES
 
+    if (hasCore13())
+      HANDLE_CORE(vk13);
+
     #undef HANDLE_CORE
     #undef HANDLE_EXT
   }
@@ -842,6 +862,9 @@ namespace dxvk {
 
     CORE_VERSIONS
     EXTENSIONS_WITH_PROPERTIES
+
+    if (hasCore13())
+      HANDLE_CORE(vk13);
 
     #undef HANDLE_CORE
     #undef HANDLE_EXT
@@ -870,6 +893,9 @@ namespace dxvk {
         &m_featuresSupported.ext.name,                    \
         &m_featuresEnabled.ext.name,                      \
         require, #name }
+
+    // Core 1.3 state that has no feature bit; a 1.2 device needs the extensions
+    const bool requirePromoted = !hasCore13();
 
     return {{
       ENABLE_FEATURE(core.features, depthBiasClamp, true),
@@ -994,6 +1020,18 @@ namespace dxvk {
 
       /* Unused attachments to silence VVL around pipelines with rasterizer discard */
       ENABLE_EXT_FEATURE(extDynamicRenderingUnusedAttachments, dynamicRenderingUnusedAttachments, false),
+
+      /* Vulkan 1.3 functionality on Vulkan 1.2 devices */
+      ENABLE_EXT_FEATURE(extExtendedDynamicState, extendedDynamicState, requirePromoted),
+      ENABLE_EXT_FEATURE(extExtendedDynamicState2, extendedDynamicState2, requirePromoted),
+      ENABLE_EXT_FEATURE(extInlineUniformBlock, inlineUniformBlock, false),
+      ENABLE_EXT_FEATURE(extShaderDemoteToHelperInvocation, shaderDemoteToHelperInvocation, false),
+      ENABLE_EXT_FEATURE(extSubgroupSizeControl, subgroupSizeControl, false),
+      ENABLE_EXT_FEATURE(extSubgroupSizeControl, computeFullSubgroups, false),
+      ENABLE_EXT_FEATURE(khrDynamicRendering, dynamicRendering, false),
+      ENABLE_EXT_FEATURE(khrMaintenance4, maintenance4, false),
+      ENABLE_EXT_FEATURE(khrSynchronization2, synchronization2, false),
+      ENABLE_EXT_FEATURE(khrZeroInitializeWorkgroupMemory, shaderZeroInitializeWorkgroupMemory, false),
 
       /* Dynamic state to further improve the graphics_pipeline_library experience */
       ENABLE_EXT_FEATURE(extExtendedDynamicState3, extendedDynamicState3AlphaToCoverageEnable, false),
@@ -1157,6 +1195,67 @@ namespace dxvk {
     #undef ENABLE_FEATURE
     #undef ENABLE_EXT
     #undef ENABLE_EXT_FEATURE
+  }
+
+
+  bool DxvkDeviceCapabilities::hasCore13() const {
+    return m_properties.core.properties.apiVersion >= VK_API_VERSION_1_3;
+  }
+
+
+  void DxvkDeviceCapabilities::dropPromotedCore13Extensions() {
+    if (!hasCore13())
+      return;
+
+    // A 1.3 device takes these from the core structs, and may not chain both
+    for (auto* ext : {
+        &m_extensionsSupported.extExtendedDynamicState,
+        &m_extensionsSupported.extExtendedDynamicState2,
+        &m_extensionsSupported.extInlineUniformBlock,
+        &m_extensionsSupported.extShaderDemoteToHelperInvocation,
+        &m_extensionsSupported.extSubgroupSizeControl,
+        &m_extensionsSupported.khrDynamicRendering,
+        &m_extensionsSupported.khrMaintenance4,
+        &m_extensionsSupported.khrSynchronization2,
+        &m_extensionsSupported.khrZeroInitializeWorkgroupMemory })
+      ext->specVersion = 0u;
+  }
+
+
+  void DxvkDeviceCapabilities::promoteCore13Extensions() {
+    if (hasCore13())
+      return;
+
+    auto& f = m_featuresSupported;
+    f.vk13.inlineUniformBlock = f.extInlineUniformBlock.inlineUniformBlock;
+    f.vk13.descriptorBindingInlineUniformBlockUpdateAfterBind = f.extInlineUniformBlock.descriptorBindingInlineUniformBlockUpdateAfterBind;
+    f.vk13.shaderDemoteToHelperInvocation = f.extShaderDemoteToHelperInvocation.shaderDemoteToHelperInvocation;
+    f.vk13.subgroupSizeControl = f.extSubgroupSizeControl.subgroupSizeControl;
+    f.vk13.computeFullSubgroups = f.extSubgroupSizeControl.computeFullSubgroups;
+    f.vk13.dynamicRendering = f.khrDynamicRendering.dynamicRendering;
+    f.vk13.maintenance4 = f.khrMaintenance4.maintenance4;
+    f.vk13.synchronization2 = f.khrSynchronization2.synchronization2;
+    f.vk13.shaderZeroInitializeWorkgroupMemory = f.khrZeroInitializeWorkgroupMemory.shaderZeroInitializeWorkgroupMemory;
+
+    auto& p = m_properties;
+
+    if (m_extensionsSupported.extSubgroupSizeControl.specVersion) {
+      p.vk13.minSubgroupSize = p.extSubgroupSizeControl.minSubgroupSize;
+      p.vk13.maxSubgroupSize = p.extSubgroupSizeControl.maxSubgroupSize;
+      p.vk13.maxComputeWorkgroupSubgroups = p.extSubgroupSizeControl.maxComputeWorkgroupSubgroups;
+      p.vk13.requiredSubgroupSizeStages = p.extSubgroupSizeControl.requiredSubgroupSizeStages;
+    }
+
+    if (m_extensionsSupported.extInlineUniformBlock.specVersion) {
+      p.vk13.maxInlineUniformBlockSize = p.extInlineUniformBlock.maxInlineUniformBlockSize;
+      p.vk13.maxPerStageDescriptorInlineUniformBlocks = p.extInlineUniformBlock.maxPerStageDescriptorInlineUniformBlocks;
+      p.vk13.maxPerStageDescriptorUpdateAfterBindInlineUniformBlocks = p.extInlineUniformBlock.maxPerStageDescriptorUpdateAfterBindInlineUniformBlocks;
+      p.vk13.maxDescriptorSetInlineUniformBlocks = p.extInlineUniformBlock.maxDescriptorSetInlineUniformBlocks;
+      p.vk13.maxDescriptorSetUpdateAfterBindInlineUniformBlocks = p.extInlineUniformBlock.maxDescriptorSetUpdateAfterBindInlineUniformBlocks;
+    }
+
+    if (m_extensionsSupported.khrMaintenance4.specVersion)
+      p.vk13.maxBufferSize = p.khrMaintenance4.maxBufferSize;
   }
 
 
