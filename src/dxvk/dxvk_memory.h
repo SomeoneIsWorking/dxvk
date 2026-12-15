@@ -485,7 +485,8 @@ namespace dxvk {
 
     DxvkResourceImageViewMap(
             DxvkMemoryAllocator*        allocator,
-            VkImage                     image);
+            VkImage                     image,
+            VkSampleCountFlagBits       samples);
 
     ~DxvkResourceImageViewMap();
 
@@ -502,6 +503,7 @@ namespace dxvk {
 
     DxvkDevice*       m_device = nullptr;
     VkImage           m_image = VK_NULL_HANDLE;
+    VkSampleCountFlagBits m_samples = VK_SAMPLE_COUNT_1_BIT;
 
     dxvk::mutex       m_mutex;
     std::unordered_map<DxvkImageViewKey,
@@ -760,6 +762,7 @@ namespace dxvk {
     DxvkResourceBufferViewMap*  m_bufferViews = nullptr;
 
     VkImage                     m_image = VK_NULL_HANDLE;
+    VkSampleCountFlagBits       m_imageSamples = VK_SAMPLE_COUNT_1_BIT;
     DxvkResourceImageViewMap*   m_imageViews = nullptr;
     D3DKMT_HANDLE               m_kmtLocal = 0;
     D3DKMT_HANDLE               m_kmtGlobal = 0;

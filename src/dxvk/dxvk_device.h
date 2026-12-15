@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include "dxvk_adapter.h"
 #include "dxvk_buffer.h"
 #include "dxvk_compute.h"
@@ -18,6 +20,7 @@
 #include "dxvk_presenter.h"
 #include "dxvk_queue.h"
 #include "dxvk_recycler.h"
+#include "dxvk_render_pass_cache.h"
 #include "dxvk_renderpass.h"
 #include "dxvk_sampler.h"
 #include "dxvk_shader.h"
@@ -364,6 +367,14 @@ namespace dxvk {
      */
     DxvkDevicePerfHints perfHints() const {
       return m_perfHints;
+    }
+
+    /**
+     * \brief Render pass objects
+     * \returns Render pass cache, or \c nullptr with dynamic rendering
+     */
+    DxvkRenderPassCache* renderPasses() const {
+      return m_renderPasses.get();
     }
     
     /**
@@ -786,6 +797,10 @@ namespace dxvk {
     DxvkShaderOptions           m_shaderOptions;
 
     DxvkDevicePerfHints         m_perfHints;
+
+    // Outlives the views that objects own
+    std::unique_ptr<DxvkRenderPassCache> m_renderPasses;
+
     DxvkObjects                 m_objects;
     DxvkCheckpointBuffer        m_checkpoints;
 
@@ -804,6 +819,10 @@ namespace dxvk {
       const Rc<DxvkCommandList>& cmdList);
 
     void unloadDisabledCommands();
+
+    void lowerPipelineRendering(
+            VkGraphicsPipelineCreateInfo&     info,
+            VkPipelineCreateFlags2CreateInfo& flagsInfo) const;
 
     void determineShaderOptions();
 

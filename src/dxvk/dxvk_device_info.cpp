@@ -683,6 +683,12 @@ namespace dxvk {
 
     hideFeatures(instance.options().hideFeatures);
 
+    // These extend dynamic rendering, which render pass objects stand in for
+    if (!m_featuresSupported.vk13.dynamicRendering) {
+      m_featuresSupported.extDynamicRenderingUnusedAttachments.dynamicRenderingUnusedAttachments = VK_FALSE;
+      m_featuresSupported.khrDynamicRenderingLocalRead.dynamicRenderingLocalRead = VK_FALSE;
+    }
+
     // Disable debug extensions if hang debugging is disabled
     if (!instance.debugFlags().test(DxvkDebugFlag::Hang)) {
       m_featuresSupported.khrDeviceFault.deviceFault = VK_FALSE;
@@ -979,7 +985,7 @@ namespace dxvk {
 
       ENABLE_FEATURE(vk13, inlineUniformBlock, true),
       ENABLE_FEATURE(vk13, computeFullSubgroups, false),
-      ENABLE_FEATURE(vk13, dynamicRendering, true),
+      ENABLE_FEATURE(vk13, dynamicRendering, false),
       ENABLE_FEATURE(vk13, maintenance4, false),
       ENABLE_FEATURE(vk13, robustImageAccess, false),
       ENABLE_FEATURE(vk13, pipelineCreationCacheControl, false),

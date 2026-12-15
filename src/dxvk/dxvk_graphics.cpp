@@ -276,8 +276,9 @@ namespace dxvk {
     const DxvkGraphicsPipelineStateInfo&  state,
     const DxvkGraphicsPipelineShaders&    shaders) {
     // Fragment output state is not used for pipelines with rasterizer
-    // discard, so keep default values.
-    if (shaders.hasRasterizerDiscard())
+    // discard, so keep default values. Without dynamic rendering, they
+    // still need the attachments to name a compatible render pass.
+    if (shaders.hasRasterizerDiscard() && device->features().vk13.dynamicRendering)
       return;
 
     // Set up color formats and attachment blend states. Disable the write
@@ -1560,6 +1561,10 @@ namespace dxvk {
       info.pMultisampleState      = &key.foState.msInfo;
       info.pDepthStencilState     = &key.fsState.dsInfo;
       info.pColorBlendState       = &key.foState.cbInfo;
+    } else if (m_device->renderPasses()) {
+      // Attachments and samples name the compatible render pass
+      info.pNext                  = &key.foState.rtInfo;
+      info.pMultisampleState      = &key.foState.msInfo;
     }
 
     if (flags.flags)
