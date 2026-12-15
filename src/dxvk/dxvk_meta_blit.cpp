@@ -356,11 +356,16 @@ namespace dxvk {
 
     // Look up actual sample index from the sample mapping for the
     // given sample count using the flattened sample index.
-    ir::SsaDef sampleMap = builder.makeConstant(config->mapping);
-    ir::SsaDef sampleShift = builder.add(ir::Op::IMul(ir::ScalarType::eU32, sampleIndex, builder.makeConstant(4u)));
+    // Eight samples per 32-bit half, so the lookup needs no 64-bit integers
+    ir::SsaDef sampleMap = builder.add(ir::Op::Select(ir::ScalarType::eU32,
+      builder.add(ir::Op::ULt(ir::ScalarType::eBool, sampleIndex, builder.makeConstant(8u))),
+      builder.makeConstant(uint32_t(config->mapping)),
+      builder.makeConstant(uint32_t(config->mapping >> 32u))));
+    ir::SsaDef sampleShift = builder.add(ir::Op::IMul(ir::ScalarType::eU32,
+      builder.add(ir::Op::IAnd(ir::ScalarType::eU32, sampleIndex, builder.makeConstant(7u))),
+      builder.makeConstant(4u)));
 
-    sampleIndex = builder.add(ir::Op::UShr(ir::ScalarType::eU64, sampleMap, sampleShift));
-    sampleIndex = builder.add(ir::Op::ConvertItoI(ir::ScalarType::eU32, sampleIndex));
+    sampleIndex = builder.add(ir::Op::UShr(ir::ScalarType::eU32, sampleMap, sampleShift));
     sampleIndex = builder.add(ir::Op::IAnd(ir::ScalarType::eU32, sampleIndex, builder.makeConstant(0xfu)));
 
     // Compute pixel coordinate from the higher bits of the integer coordinate

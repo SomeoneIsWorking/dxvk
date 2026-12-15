@@ -1267,7 +1267,8 @@ namespace dxvk {
       uint32_t maxPushDataSize = DxvkPushDataBlock::computeBlockSizeForStage(convertShaderStage(m_stage));
       uint32_t uavCounterIndex = 0u;
 
-      if (m_localPushDataOffset + sizeof(uint64_t) <= maxPushDataSize && ssboAlignment <= 4u && !hasUavCounterArray()) {
+      if (m_info.options.flags.test(DxvkShaderCompileFlag::SupportsInt64)
+       && m_localPushDataOffset + sizeof(uint64_t) <= maxPushDataSize && ssboAlignment <= 4u && !hasUavCounterArray()) {
         // Align push data to a multiple of 8 bytes before emitting counters
         m_localPushDataAlign = std::max<uint32_t>(m_localPushDataAlign, sizeof(uint64_t));
         m_localPushDataOffset = align(m_localPushDataOffset, m_localPushDataAlign);
