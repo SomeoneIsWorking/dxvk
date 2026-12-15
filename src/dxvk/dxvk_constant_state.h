@@ -59,6 +59,10 @@ namespace dxvk {
     float                        depthBiasSlope;
     float                        depthBiasClamp;
 
+    bool enabled() const {
+      return depthBiasConstant != 0.0f || depthBiasSlope != 0.0f;
+    }
+
     bool operator == (const DxvkDepthBias& other) const {
       return depthBiasConstant       == other.depthBiasConstant
           && depthBiasSlope          == other.depthBiasSlope

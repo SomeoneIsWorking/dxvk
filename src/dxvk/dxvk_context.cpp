@@ -82,6 +82,10 @@ namespace dxvk {
     if (m_device->features().core.features.multiViewport)
       m_features.set(DxvkContextFeature::MultiViewport);
 
+    // Without it, depth bias enable is pipeline state
+    if (m_device->features().extExtendedDynamicState2.extendedDynamicState2)
+      m_features.set(DxvkContextFeature::ExtendedDynamicState2);
+
     // Add a fast path to query debug utils support
     if (m_device->debugFlags().test(DxvkDebugFlag::Capture))
       m_features.set(DxvkContextFeature::DebugUtils);
@@ -2817,6 +2821,12 @@ namespace dxvk {
     if (m_state.dyn.depthBias != depthBias) {
       m_state.dyn.depthBias = depthBias;
       m_flags.set(DxvkContextFlag::GpDirtyDepthBias);
+
+      if (!m_features.test(DxvkContextFeature::ExtendedDynamicState2)
+       && m_state.gp.state.rs.depthBiasEnable() != VkBool32(depthBias.enabled())) {
+        m_state.gp.state.rs.setDepthBiasEnable(depthBias.enabled());
+        m_flags.set(DxvkContextFlag::GpDirtyPipelineState);
+      }
     }
   }
 
@@ -2951,6 +2961,8 @@ namespace dxvk {
       rs.conservativeMode(),
       rs.flatShading(),
       rs.lineMode());
+
+    rsInfo.setDepthBiasEnable(m_state.gp.state.rs.depthBiasEnable());
 
     if (!m_state.gp.state.rs.eq(rsInfo)) {
       m_flags.set(DxvkContextFlag::GpDirtyPipelineState,
@@ -8137,6 +8149,9 @@ namespace dxvk {
     if (unlikely(m_flags.all(DxvkContextFlag::GpDirtyDepthBias,
                              DxvkContextFlag::GpDynamicDepthBias))) {
       m_flags.clr(DxvkContextFlag::GpDirtyDepthBias);
+
+      if (m_features.test(DxvkContextFeature::ExtendedDynamicState2))
+        m_cmd->cmdSetDepthBiasEnable(m_state.dyn.depthBias.enabled());
 
       if (m_device->features().extDepthBiasControl.depthBiasControl) {
         VkDepthBiasRepresentationInfoEXT depthBiasRepresentation = { VK_STRUCTURE_TYPE_DEPTH_BIAS_REPRESENTATION_INFO_EXT };

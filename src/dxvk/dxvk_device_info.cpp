@@ -705,7 +705,7 @@ namespace dxvk {
       // Enable any supported feature that we know about
       if ((*f.featureEnabled = *f.featureSupported)) {
         // Also enable the corresponding extension if we haven't done so yet'
-        if (f.extensionEnabled && !f.extensionEnabled->specVersion) {
+        if (f.extensionEnabled && !f.extensionEnabled->specVersion && f.extensionSupported->specVersion) {
           f.extensionEnabled->specVersion = f.extensionSupported->specVersion;
 
           auto entry = std::find_if(s_passiveExtensions.begin(), s_passiveExtensions.end(),
@@ -1025,7 +1025,7 @@ namespace dxvk {
 
       /* Vulkan 1.3 functionality on Vulkan 1.2 devices */
       ENABLE_EXT_FEATURE(extExtendedDynamicState, extendedDynamicState, requirePromoted),
-      ENABLE_EXT_FEATURE(extExtendedDynamicState2, extendedDynamicState2, requirePromoted),
+      ENABLE_EXT_FEATURE(extExtendedDynamicState2, extendedDynamicState2, false),
       ENABLE_EXT_FEATURE(extInlineUniformBlock, inlineUniformBlock, false),
       ENABLE_EXT_FEATURE(extShaderDemoteToHelperInvocation, shaderDemoteToHelperInvocation, false),
       ENABLE_EXT_FEATURE(extSubgroupSizeControl, subgroupSizeControl, false),
@@ -1236,10 +1236,14 @@ namespace dxvk {
 
 
   void DxvkDeviceCapabilities::promoteCore13Extensions() {
-    if (hasCore13())
-      return;
-
     auto& f = m_featuresSupported;
+
+    if (hasCore13()) {
+      // Core 1.3 has these without a feature bit; one check then covers both
+      f.extExtendedDynamicState.extendedDynamicState = VK_TRUE;
+      f.extExtendedDynamicState2.extendedDynamicState2 = VK_TRUE;
+      return;
+    }
     f.vk13.inlineUniformBlock = f.extInlineUniformBlock.inlineUniformBlock;
     f.vk13.descriptorBindingInlineUniformBlockUpdateAfterBind = f.extInlineUniformBlock.descriptorBindingInlineUniformBlockUpdateAfterBind;
     f.vk13.shaderDemoteToHelperInvocation = f.extShaderDemoteToHelperInvocation.shaderDemoteToHelperInvocation;
