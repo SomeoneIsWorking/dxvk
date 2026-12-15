@@ -1118,13 +1118,7 @@ namespace dxvk {
             float                   depthBiasConstantFactor,
             float                   depthBiasClamp,
             float                   depthBiasSlopeFactor) {
-      auto cmdBuffer = getCmdBuffer();
-
-      m_vkd->vkCmdSetDepthBiasEnable(cmdBuffer,
-        depthBiasConstantFactor != 0.0f ||
-        depthBiasSlopeFactor != 0.0f);
-
-      m_vkd->vkCmdSetDepthBias(cmdBuffer,
+      m_vkd->vkCmdSetDepthBias(getCmdBuffer(),
         depthBiasConstantFactor,
         depthBiasClamp,
         depthBiasSlopeFactor);
@@ -1133,13 +1127,13 @@ namespace dxvk {
 
     void cmdSetDepthBias2(
       const VkDepthBiasInfoEXT*     depthBiasInfo) {
-      auto cmdBuffer = getCmdBuffer();
+      m_vkd->vkCmdSetDepthBias2EXT(getCmdBuffer(), depthBiasInfo);
+    }
 
-      m_vkd->vkCmdSetDepthBiasEnable(cmdBuffer,
-        depthBiasInfo->depthBiasConstantFactor != 0.0f ||
-        depthBiasInfo->depthBiasSlopeFactor != 0.0f);
 
-      m_vkd->vkCmdSetDepthBias2EXT(cmdBuffer, depthBiasInfo);
+    void cmdSetDepthBiasEnable(
+            VkBool32                depthBiasEnable) {
+      m_vkd->vkCmdSetDepthBiasEnable(getCmdBuffer(), depthBiasEnable);
     }
 
 

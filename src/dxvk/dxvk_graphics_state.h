@@ -234,6 +234,7 @@ namespace dxvk {
       m_conservativeMode(uint16_t(conservativeMode)),
       m_flatShading     (uint16_t(flatShading)),
       m_lineMode        (uint16_t(lineMode)),
+      m_depthBiasEnable (0),
       m_reserved        (0) { }
     
     VkBool32 depthClipEnable() const {
@@ -260,6 +261,14 @@ namespace dxvk {
       return VkLineRasterizationModeEXT(m_lineMode);
     }
 
+    VkBool32 depthBiasEnable() const {
+      return VkBool32(m_depthBiasEnable);
+    }
+
+    void setDepthBiasEnable(VkBool32 enable) {
+      m_depthBiasEnable = uint16_t(enable);
+    }
+
     bool eq(const DxvkRsInfo& other) const {
       return !std::memcmp(this, &other, sizeof(*this));
     }
@@ -272,7 +281,8 @@ namespace dxvk {
     uint16_t m_conservativeMode       : 2;
     uint16_t m_flatShading            : 1;
     uint16_t m_lineMode               : 2;
-    uint16_t m_reserved               : 3;
+    uint16_t m_depthBiasEnable        : 1;
+    uint16_t m_reserved               : 2;
   
   };
 
