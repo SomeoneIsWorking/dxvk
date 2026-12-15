@@ -2974,6 +2974,11 @@ namespace dxvk {
     rsInfo.setDepthBiasEnable(m_state.gp.state.rs.depthBiasEnable());
     rsInfo.setViewportCount(m_state.gp.state.rs.viewportCount());
 
+    if (!m_features.test(DxvkContextFeature::ExtendedDynamicState)) {
+      rsInfo.setCullMode(cullMode);
+      rsInfo.setFrontFace(frontFace);
+    }
+
     if (!m_state.gp.state.rs.eq(rsInfo)) {
       m_flags.set(DxvkContextFlag::GpDirtyPipelineState,
                   DxvkContextFlag::GpDirtyDepthClip);
@@ -6870,9 +6875,11 @@ namespace dxvk {
 
     if (!m_state.gp.flags.test(DxvkGraphicsPipelineFlag::HasRasterizerDiscard)) {
       // Some state is aways dynamic when used
-      m_flags.set(DxvkContextFlag::GpDynamicRasterizerState,
-                  DxvkContextFlag::GpDynamicDepthBias,
+      m_flags.set(DxvkContextFlag::GpDynamicDepthBias,
                   DxvkContextFlag::GpDynamicViewport);
+
+      if (m_features.test(DxvkContextFeature::ExtendedDynamicState))
+        m_flags.set(DxvkContextFlag::GpDynamicRasterizerState);
 
       m_flags.set(m_state.gp.state.useDynamicBlendConstants()
         ? DxvkContextFlag::GpDynamicBlendConstants
