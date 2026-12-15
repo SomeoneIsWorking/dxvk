@@ -382,6 +382,9 @@ namespace dxvk {
     bool                        m_dirtySwapchain = false;
     bool                        m_dirtySurface = false;
 
+    VkResult                    m_surfaceStatus = VK_SUCCESS;
+    high_resolution_clock::time_point m_lastUnpresented = { };
+
     bool                        m_hasPresentId = false;
     bool                        m_hasPresentWait = false;
     bool                        m_hasSwapchainMaintenance1 = false;
@@ -516,6 +519,8 @@ namespace dxvk {
             uint64_t                  dstTimeDomainId);
 
     VkResult createSurface();
+
+    void paceWithoutSwapchain();
 
     VkResult createLatencySemaphore();
 
