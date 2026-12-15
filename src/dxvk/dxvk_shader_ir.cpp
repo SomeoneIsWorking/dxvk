@@ -2104,6 +2104,7 @@ namespace dxvk {
     options.nvRawAccessChains = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsNvRawAccessChains);
     options.dualSourceBlending = linkage && linkage->fsDualSrcBlend;
     options.zeroInitializeScratch = m_info.options.spirv.test(DxvkShaderSpirvFlag::ZeroScratchMemory);
+    options.zeroInitializeLds = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsZeroWorkgroupMemory);
 
     if (m_info.options.spirv.all(DxvkShaderSpirvFlag::IndependentDenormMode,
                                  DxvkShaderSpirvFlag::SupportsRte32,

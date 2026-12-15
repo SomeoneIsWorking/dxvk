@@ -116,6 +116,8 @@ namespace dxvk {
     SupportsDescriptorHeap      = 21u,
     /// Whether scratch memory should be zeroed.
     ZeroScratchMemory           = 22u,
+    /// Whether shared memory can be zero-initialized.
+    SupportsZeroWorkgroupMemory = 23u,
   };
 
   using DxvkShaderSpirvFlags = Flags<DxvkShaderSpirvFlag>;
