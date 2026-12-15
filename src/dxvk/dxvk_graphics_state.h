@@ -213,7 +213,8 @@ namespace dxvk {
    * \brief Packed rasterizer state
    *
    * Stores a bunch of flags and parameters
-   * related to rasterization in four bytes.
+   * related to rasterization in four bytes. State the device cannot
+   * set on the command buffer stays zero where it can.
    */
   class DxvkRsInfo {
 
@@ -228,13 +229,14 @@ namespace dxvk {
             VkConservativeRasterizationModeEXT conservativeMode,
             VkBool32              flatShading,
             VkLineRasterizationModeEXT lineMode)
-    : m_depthClipEnable (uint16_t(depthClipEnable)),
-      m_polygonMode     (uint16_t(polygonMode)),
-      m_sampleCount     (uint16_t(sampleCount)),
-      m_conservativeMode(uint16_t(conservativeMode)),
-      m_flatShading     (uint16_t(flatShading)),
-      m_lineMode        (uint16_t(lineMode)),
+    : m_depthClipEnable (uint32_t(depthClipEnable)),
+      m_polygonMode     (uint32_t(polygonMode)),
+      m_sampleCount     (uint32_t(sampleCount)),
+      m_conservativeMode(uint32_t(conservativeMode)),
+      m_flatShading     (uint32_t(flatShading)),
+      m_lineMode        (uint32_t(lineMode)),
       m_depthBiasEnable (0),
+      m_viewportCount   (0),
       m_reserved        (0) { }
     
     VkBool32 depthClipEnable() const {
@@ -266,7 +268,15 @@ namespace dxvk {
     }
 
     void setDepthBiasEnable(VkBool32 enable) {
-      m_depthBiasEnable = uint16_t(enable);
+      m_depthBiasEnable = uint32_t(enable);
+    }
+
+    uint32_t viewportCount() const {
+      return m_viewportCount;
+    }
+
+    void setViewportCount(uint32_t count) {
+      m_viewportCount = count;
     }
 
     bool eq(const DxvkRsInfo& other) const {
@@ -275,14 +285,15 @@ namespace dxvk {
 
   private:
 
-    uint16_t m_depthClipEnable        : 1;
-    uint16_t m_polygonMode            : 2;
-    uint16_t m_sampleCount            : 5;
-    uint16_t m_conservativeMode       : 2;
-    uint16_t m_flatShading            : 1;
-    uint16_t m_lineMode               : 2;
-    uint16_t m_depthBiasEnable        : 1;
-    uint16_t m_reserved               : 2;
+    uint32_t m_depthClipEnable        : 1;
+    uint32_t m_polygonMode            : 2;
+    uint32_t m_sampleCount            : 5;
+    uint32_t m_conservativeMode       : 2;
+    uint32_t m_flatShading            : 1;
+    uint32_t m_lineMode               : 2;
+    uint32_t m_depthBiasEnable        : 1;
+    uint32_t m_viewportCount          : 5;
+    uint32_t m_reserved               : 13;
   
   };
 

@@ -106,6 +106,7 @@ namespace dxvk {
     LoadOpNone,
     SeparateDepthStencilAccess,
     MultiViewport,
+    ExtendedDynamicState,
     ExtendedDynamicState2,
     FeatureCount
   };
