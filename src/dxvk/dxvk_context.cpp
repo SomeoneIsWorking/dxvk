@@ -4859,7 +4859,8 @@ namespace dxvk {
       dstUsage.flags |= VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT
                      |  VK_IMAGE_CREATE_EXTENDED_USAGE_BIT_KHR;
 
-      if (dstSubresource.layerCount > 1u && !m_device->properties().khrMaintenance6.blockTexelViewCompatibleMultipleLayers)
+      if (dstSubresource.layerCount > 1u && !(m_device->features().khrMaintenance6.maintenance6
+       && m_device->properties().khrMaintenance6.blockTexelViewCompatibleMultipleLayers))
         return false;
     }
 
@@ -7810,9 +7811,15 @@ namespace dxvk {
       m_renderPassBarrierSrc.access |= VK_ACCESS_INDEX_READ_BIT;
 
       m_cmd->track(m_state.vi.indexBuffer.buffer(), DxvkAccess::Read);
-    } else {
+    } else if (m_device->features().khrMaintenance6.maintenance6) {
       // Bind null index buffer to read all zeroes, not too useful but well-defined
       m_cmd->cmdBindIndexBuffer2(VK_NULL_HANDLE, 0, VK_WHOLE_SIZE, m_state.vi.indexType);
+    } else {
+      // Bind dummy buffer that contains all zeroes
+      auto bufferInfo = m_common->dummyResources().bufferInfo();
+
+      m_cmd->cmdBindIndexBuffer2(bufferInfo.buffer,
+        bufferInfo.offset, bufferInfo.size, m_state.vi.indexType);
     }
   }
   
