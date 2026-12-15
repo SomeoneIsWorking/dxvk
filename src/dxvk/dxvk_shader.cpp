@@ -758,7 +758,8 @@ namespace dxvk {
 
         if (!DxvkShaderIo::checkStageCompatibility(
             currShaderMeta.stage, currShaderMeta.inputs,
-            prevShaderMeta.stage, prevShaderMeta.outputs, semanticIo))
+            prevShaderMeta.stage, prevShaderMeta.outputs, semanticIo,
+            !m_device->features().vk13.maintenance4))
           return false;
       }
     }

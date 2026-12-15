@@ -112,6 +112,8 @@ namespace dxvk {
      *    stage, or vertex buffer bindings in case of vertex shaders.
      * \param [in] matchSemantics Whether to compare shader semantics.
      *    If not set, semantic names will be ignored completely.
+     * \param [in] exactComponents Whether an output must not write more
+     *    components than its input reads, as without maintenance4.
      * \returns \c true if all input variables consumed by the given
      *    shader are written by the previous stage, or \c false if any
      *    fix-up is required.
@@ -121,7 +123,8 @@ namespace dxvk {
       const DxvkShaderIo&         inputs,
             VkShaderStageFlagBits prevStage,
       const DxvkShaderIo&         outputs,
-            bool                  matchSemantics);
+            bool                  matchSemantics,
+            bool                  exactComponents);
 
     /**
      * \brief Computes I/O object for vertex bindings.

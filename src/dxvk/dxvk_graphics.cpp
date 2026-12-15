@@ -1357,7 +1357,8 @@ namespace dxvk {
                      && m_shaders.fs->metadata().flags.test(DxvkShaderFlag::SemanticIo);
 
       if (!DxvkShaderIo::checkStageCompatibility(VK_SHADER_STAGE_FRAGMENT_BIT, fsInputs,
-          preRasterStage->metadata().stage, preRasterStage->metadata().outputs, semanticIo))
+          preRasterStage->metadata().stage, preRasterStage->metadata().outputs, semanticIo,
+          !m_device->features().vk13.maintenance4))
         return false;
 
       // Dual-source blending requires patching the fragment shader
