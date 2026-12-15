@@ -66,6 +66,9 @@ namespace dxvk {
     /// Whether shaders may select a viewport. If not, viewport
     /// index outputs are dropped and inputs read zero.
     SupportsMultiViewport       = 14u,
+    /// Whether shaders may use 64-bit integers. If not, constant
+    /// buffers and UAV counters stay descriptors rather than addresses.
+    SupportsInt64               = 15u,
   };
 
   using DxvkShaderCompileFlags = Flags<DxvkShaderCompileFlag>;

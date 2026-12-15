@@ -974,10 +974,15 @@ namespace dxvk {
     if (m_options.zeroShaderScratchMemory)
       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::ZeroScratchMemory);
 
+    // Buffer addresses in push data are 64-bit integers
+    if (m_features.core.features.shaderInt64)
+      m_shaderOptions.flags.set(DxvkShaderCompileFlag::SupportsInt64);
+
     // On AMD, push constant BDA will not be worse than going through a descriptor
-    if (m_adapter->matchesDriver(VK_DRIVER_ID_MESA_RADV)
-     || m_adapter->matchesDriver(VK_DRIVER_ID_AMD_OPEN_SOURCE)
-     || m_adapter->matchesDriver(VK_DRIVER_ID_AMD_PROPRIETARY))
+    if (m_features.core.features.shaderInt64
+     && (m_adapter->matchesDriver(VK_DRIVER_ID_MESA_RADV)
+      || m_adapter->matchesDriver(VK_DRIVER_ID_AMD_OPEN_SOURCE)
+      || m_adapter->matchesDriver(VK_DRIVER_ID_AMD_PROPRIETARY)))
       m_shaderOptions.flags.set(DxvkShaderCompileFlag::LowerInBoundsCbvToBda);
 
     // Converting unsigned integers to float should return an unsigned float,
