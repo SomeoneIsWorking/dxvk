@@ -14,6 +14,8 @@ namespace dxvk {
     result.zeroInitializeLds = options.spirv.test(DxvkShaderSpirvFlag::SupportsZeroWorkgroupMemory);
     result.spirvVersion = options.spirv.test(DxvkShaderSpirvFlag::SupportsSpirv16) ? 0x10600u : 0x10500u;
     result.supportsDemote = options.spirv.test(DxvkShaderSpirvFlag::SupportsDemote);
+    // The Maleoon 910's compiler links a vertex input to the output of the same name
+    result.includeDebugNames = false;
     return result;
   }
 
@@ -2166,7 +2168,6 @@ namespace dxvk {
     // of features is supported; this avoids running into performance issues on
     // Nvidia where just enabling RTE on FP32 causes a ~20% performance drop.
     dxbc_spv::spirv::SpirvBuilder::Options options = getDeviceSpirvOptions(m_info.options);
-    options.includeDebugNames = true;
     options.nvRawAccessChains = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsNvRawAccessChains);
     options.dualSourceBlending = linkage && linkage->fsDualSrcBlend;
     options.zeroInitializeScratch = m_info.options.spirv.test(DxvkShaderSpirvFlag::ZeroScratchMemory);
