@@ -683,6 +683,13 @@ namespace dxvk {
 
     hideFeatures(instance.options().hideFeatures);
 
+    // Descriptor heaps and buffers take null descriptors from the driver;
+    // descriptor sets can point unbound slots at dummy resources instead
+    if (!m_featuresSupported.extRobustness2.nullDescriptor) {
+      m_featuresSupported.extDescriptorHeap.descriptorHeap = VK_FALSE;
+      m_featuresSupported.extDescriptorBuffer.descriptorBuffer = VK_FALSE;
+    }
+
     // These extend dynamic rendering, which render pass objects stand in for
     if (!m_featuresSupported.vk13.dynamicRendering) {
       m_featuresSupported.extDynamicRenderingUnusedAttachments.dynamicRenderingUnusedAttachments = VK_FALSE;
@@ -1084,7 +1091,7 @@ namespace dxvk {
       /* Robustness, all features effectively required for correctness */
       ENABLE_EXT_FEATURE(extRobustness2, robustBufferAccess2, true),
       ENABLE_EXT_FEATURE(extRobustness2, robustImageAccess2, false),
-      ENABLE_EXT_FEATURE(extRobustness2, nullDescriptor, true),
+      ENABLE_EXT_FEATURE(extRobustness2, nullDescriptor, false),
 
       /* Sample locations, used to "disable" MSAA rendering */
       ENABLE_EXT(extSampleLocations, false),

@@ -4,6 +4,7 @@
 
 #include "dxvk_buffer.h"
 #include "dxvk_image.h"
+#include "dxvk_pipelayout.h"
 #include "dxvk_sampler.h"
 
 namespace dxvk {
@@ -43,7 +44,54 @@ namespace dxvk {
      */
     DxvkSamplerDescriptor samplerInfo();
 
+    /**
+     * \brief Legacy descriptor for an unbound resource
+     *
+     * Null handles where the device has null descriptors. Otherwise
+     * views of zeroed resources that match the binding's view type
+     * and sampled type, so that reads return zero.
+     * \param [in] binding Shader binding
+     * \returns Descriptor to write for the binding
+     */
+    DxvkLegacyDescriptor legacyDescriptor(
+      const DxvkShaderDescriptor&       binding);
+
   private:
+
+    /// Sampled types: float, unsigned and signed integer
+    static constexpr uint32_t SampledTypeCount = 3u;
+
+    struct ImageViews {
+      std::array<Rc<DxvkImageView>, VK_IMAGE_VIEW_TYPE_CUBE_ARRAY + 1u> sampled;
+      std::array<Rc<DxvkImageView>, VK_IMAGE_VIEW_TYPE_CUBE_ARRAY + 1u> storage;
+      Rc<DxvkImageView> multisampled;
+      Rc<DxvkBufferView> uniformTexel;
+      Rc<DxvkBufferView> storageTexel;
+    };
+
+    bool                    m_hasNullDescriptor;
+    std::atomic<bool>       m_viewsCreated = { false };
+    std::array<ImageViews, SampledTypeCount> m_views;
+
+    void createViews();
+
+    Rc<DxvkImage> createImage(
+            VkImageType             type,
+            VkFormat                format,
+            VkSampleCountFlagBits   samples,
+            VkImageUsageFlags       usage,
+            uint32_t                layers,
+            VkImageCreateFlags      flags);
+
+    Rc<DxvkImageView> createImageView(
+      const Rc<DxvkImage>&          image,
+            VkImageViewType         type,
+            VkImageUsageFlags       usage,
+            uint32_t                layers);
+
+    static uint32_t getSampledTypeIndex(
+      const DxvkShaderDescriptor&       binding);
+
     
     DxvkDevice*             m_device;
 
