@@ -146,6 +146,7 @@ namespace dxvk {
     // Libraries leave the extended dynamic state to the command buffer
     return m_features.extGraphicsPipelineLibrary.graphicsPipelineLibrary
         && m_properties.extGraphicsPipelineLibrary.graphicsPipelineLibraryIndependentInterpolationDecoration
+        && m_features.extExtendedDynamicState.extendedDynamicState
         && m_features.extExtendedDynamicState2.extendedDynamicState2
         && m_options.enableGraphicsPipelineLibrary != Tristate::False;
   }
