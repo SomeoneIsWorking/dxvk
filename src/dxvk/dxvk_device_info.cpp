@@ -798,16 +798,20 @@ namespace dxvk {
     if (m_queueMapping.graphics.family == VK_QUEUE_FAMILY_IGNORED)
       return std::string("Device does not have a graphics queue");
 
+    std::string missing;
+
     for (const auto& f : getFeatureList()) {
       if (f.featureRequired && !(*f.featureEnabled)) {
-        std::string message = str::format("Device does not support required feature '", f.readableName, "'");
+        missing += missing.empty() ? "Device does not support required features: " : ", ";
+        missing += f.readableName;
 
         if (f.extensionEnabled)
-          message += str::format(" (extension: ", f.extensionEnabled->extensionName, ")");
-
-        return message;
+          missing += str::format(" (", f.extensionEnabled->extensionName, ")");
       }
     }
+
+    if (!missing.empty())
+      return missing;
 
     if (!m_featuresEnabled.extDescriptorHeap.descriptorHeap && m_properties.core.properties.limits.maxPushConstantsSize < MaxTotalPushDataSize)
       return str::format("Device does not support ", MaxTotalPushDataSize, " of push data");
