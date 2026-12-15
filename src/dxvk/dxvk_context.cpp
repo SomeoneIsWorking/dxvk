@@ -7173,9 +7173,7 @@ namespace dxvk {
 
               trackUniformBufferBinding<TrackBindings>(binding, slice);
             } else {
-              descriptorInfo.buffer.buffer = VK_NULL_HANDLE;
-              descriptorInfo.buffer.offset = 0;
-              descriptorInfo.buffer.range = VK_WHOLE_SIZE;
+              descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
             }
           } else {
             switch (binding.getDescriptorType()) {
@@ -7197,14 +7195,10 @@ namespace dxvk {
 
                     m_cmd->track(view->image(), DxvkAccess::Read);
                   } else {
-                    descriptorInfo.image.sampler = VK_NULL_HANDLE;
-                    descriptorInfo.image.imageView = VK_NULL_HANDLE;
-                    descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+                    descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
                   }
                 } else {
-                  descriptorInfo.image.sampler = VK_NULL_HANDLE;
-                  descriptorInfo.image.imageView = VK_NULL_HANDLE;
-                  descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+                  descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
                 }
               } break;
 
@@ -7220,9 +7214,7 @@ namespace dxvk {
 
                   trackImageViewBinding<TrackBindings, true>(binding, *res.imageView);
                 } else {
-                  descriptorInfo.image.sampler = VK_NULL_HANDLE;
-                  descriptorInfo.image.imageView = VK_NULL_HANDLE;
-                  descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+                  descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
                 }
               } break;
 
@@ -7238,7 +7230,7 @@ namespace dxvk {
 
                   trackBufferViewBinding<TrackBindings, false>(binding, *res.bufferView);
                 } else {
-                  descriptorInfo.bufferView = VK_NULL_HANDLE;
+                  descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
                 }
               } break;
 
@@ -7254,7 +7246,7 @@ namespace dxvk {
 
                   trackBufferViewBinding<TrackBindings, true>(binding, *res.bufferView);
                 } else {
-                  descriptorInfo.bufferView = VK_NULL_HANDLE;
+                  descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
                 }
               } break;
 
@@ -7270,9 +7262,7 @@ namespace dxvk {
 
                   trackBufferViewBinding<TrackBindings, false>(binding, *res.bufferView);
                 } else {
-                  descriptorInfo.buffer.buffer = VK_NULL_HANDLE;
-                  descriptorInfo.buffer.offset = 0;
-                  descriptorInfo.buffer.range = VK_WHOLE_SIZE;
+                  descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
                 }
               } break;
 
@@ -7288,9 +7278,7 @@ namespace dxvk {
 
                   trackBufferViewBinding<TrackBindings, true>(binding, *res.bufferView);
                 } else {
-                  descriptorInfo.buffer.buffer = VK_NULL_HANDLE;
-                  descriptorInfo.buffer.offset = 0;
-                  descriptorInfo.buffer.range = VK_WHOLE_SIZE;
+                  descriptorInfo = m_common->dummyResources().legacyDescriptor(binding);
                 }
               } break;
 
@@ -7915,10 +7903,18 @@ namespace dxvk {
         }
 
         m_cmd->track(m_state.vi.vertexBuffers[binding].buffer(), DxvkAccess::Read);
-      } else {
+      } else if (m_device->features().extRobustness2.nullDescriptor) {
         buffers[i] = VK_NULL_HANDLE;
         offsets[i] = 0;
         lengths[i] = 0;
+        strides[i] = 0;
+      } else {
+        // Attributes read zeroes from the start of the dummy buffer
+        auto bufferInfo = m_common->dummyResources().bufferInfo();
+
+        buffers[i] = bufferInfo.buffer;
+        offsets[i] = bufferInfo.offset;
+        lengths[i] = bufferInfo.size;
         strides[i] = 0;
       }
     }

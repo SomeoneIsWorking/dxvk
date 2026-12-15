@@ -206,6 +206,10 @@ namespace dxvk {
     Multisampled    = 1u,
     /** Resource is accessed via push data */
     PushData        = 2u,
+    /** Shader reads the resource as unsigned integers */
+    SampledUint     = 3u,
+    /** Shader reads the resource as signed integers */
+    SampledSint     = 4u,
   };
 
   using DxvkDescriptorFlags = Flags<DxvkDescriptorFlag>;
@@ -316,6 +320,15 @@ namespace dxvk {
      */
     bool isMultisampled() const {
       return m_flags.test(DxvkDescriptorFlag::Multisampled);
+    }
+
+    /**
+     * \brief Checks a descriptor flag
+     * \param [in] flag Flag to check
+     * \returns \c true if the flag is set
+     */
+    bool hasFlag(DxvkDescriptorFlag flag) const {
+      return m_flags.test(flag);
     }
 
     /**

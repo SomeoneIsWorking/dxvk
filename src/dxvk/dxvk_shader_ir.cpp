@@ -506,6 +506,23 @@ namespace dxvk {
     }
 
 
+    static DxvkDescriptorFlags determineSampledTypeFlags(const dxbc_spv::ir::Op& op) {
+      // Raw and structured buffers have no sampled type
+      if (!op.getType().isBasicType())
+        return DxvkDescriptorFlags();
+
+      auto type = op.getType().getBaseType(0u).getBaseType();
+
+      if (type == dxbc_spv::ir::ScalarType::eU32)
+        return DxvkDescriptorFlag::SampledUint;
+
+      if (type == dxbc_spv::ir::ScalarType::eI32)
+        return DxvkDescriptorFlag::SampledSint;
+
+      return DxvkDescriptorFlags();
+    }
+
+
     dxbc_spv::ir::Builder::iterator handleSrv(dxbc_spv::ir::Builder::iterator op) {
       auto resourceKind = dxbc_spv::ir::ResourceKind(op->getOperand(4u));
 
@@ -520,6 +537,7 @@ namespace dxvk {
         dxbc_spv::ir::ScalarType::eSrv, regSpace, regIndex);
       binding.descriptorType = determineDescriptorType(*op);
       binding.descriptorCount = regCount;
+      binding.flags.set(determineSampledTypeFlags(*op));
       binding.access = VK_ACCESS_SHADER_READ_BIT;
       binding.viewType = VK_IMAGE_VIEW_TYPE_MAX_ENUM;
 
@@ -556,6 +574,7 @@ namespace dxvk {
         dxbc_spv::ir::ScalarType::eUav, regSpace, regIndex);
       binding.descriptorType = determineDescriptorType(*op);
       binding.descriptorCount = regCount;
+      binding.flags.set(determineSampledTypeFlags(*op));
       binding.viewType = VK_IMAGE_VIEW_TYPE_MAX_ENUM;
 
       if (!(uavFlags & dxbc_spv::ir::UavFlag::eWriteOnly))
