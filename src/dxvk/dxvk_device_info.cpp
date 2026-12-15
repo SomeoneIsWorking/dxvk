@@ -896,9 +896,6 @@ namespace dxvk {
         &m_featuresEnabled.ext.name,                      \
         require, #name }
 
-    // Core 1.3 state that has no feature bit; a 1.2 device needs the extensions
-    const bool requirePromoted = !hasCore13();
-
     return {{
       ENABLE_FEATURE(core.features, depthBiasClamp, true),
       ENABLE_FEATURE(core.features, depthBounds, false),
@@ -1024,7 +1021,7 @@ namespace dxvk {
       ENABLE_EXT_FEATURE(extDynamicRenderingUnusedAttachments, dynamicRenderingUnusedAttachments, false),
 
       /* Vulkan 1.3 functionality on Vulkan 1.2 devices */
-      ENABLE_EXT_FEATURE(extExtendedDynamicState, extendedDynamicState, requirePromoted),
+      ENABLE_EXT_FEATURE(extExtendedDynamicState, extendedDynamicState, false),
       ENABLE_EXT_FEATURE(extExtendedDynamicState2, extendedDynamicState2, false),
       ENABLE_EXT_FEATURE(extInlineUniformBlock, inlineUniformBlock, false),
       ENABLE_EXT_FEATURE(extShaderDemoteToHelperInvocation, shaderDemoteToHelperInvocation, false),
