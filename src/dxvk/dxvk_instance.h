@@ -11,6 +11,9 @@ namespace dxvk {
 
   constexpr uint32_t DxvkVulkanApiVersion = VK_API_VERSION_1_3;
 
+  // Vulkan 1.2 devices qualify when they offer the 1.3 features through the promoted extensions
+  constexpr uint32_t DxvkVulkanMinDeviceVersion = VK_API_VERSION_1_2;
+
   /**
    * \brief Vulkan instance creation parameters
    */
