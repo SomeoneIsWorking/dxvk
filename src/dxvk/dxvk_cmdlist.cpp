@@ -229,6 +229,7 @@ namespace dxvk {
     m_hasExtendedDynamicState(device->features().extExtendedDynamicState.extendedDynamicState),
     m_hasMaintenance5(device->features().khrMaintenance5.maintenance5),
     m_hasMaintenance6(device->features().khrMaintenance6.maintenance6),
+    m_hasCopyCommands2(device->properties().core.properties.apiVersion >= VK_API_VERSION_1_3),
     m_renderPasses  (device->renderPasses()) {
     const auto& graphicsQueue = m_device->queues().graphics;
     const auto& transferQueue = m_device->queues().transfer;
@@ -1169,6 +1170,86 @@ namespace dxvk {
     debugMarker(cmdBuffer, str::format("Barrier (", depInfo->memoryBarrierCount, ", ", depInfo->imageMemoryBarrierCount, "): ",
       "0x", std::hex, barrier.srcStageMask, ":0x", std::hex, barrier.srcAccessMask, " -> ",
       "0x", std::hex, barrier.dstStageMask, ":0x", std::hex, barrier.dstAccessMask).c_str());
+  }
+
+
+  void DxvkCommandList::blitImageCore10(VkCommandBuffer cmdBuffer, const VkBlitImageInfo2* info) {
+    small_vector<VkImageBlit, 4> regions(info->regionCount);
+
+    for (uint32_t i = 0; i < info->regionCount; i++) {
+      const auto& r = info->pRegions[i];
+      regions[i] = { r.srcSubresource, { r.srcOffsets[0], r.srcOffsets[1] },
+                     r.dstSubresource, { r.dstOffsets[0], r.dstOffsets[1] } };
+    }
+
+    m_vkd->vkCmdBlitImage(cmdBuffer, info->srcImage, info->srcImageLayout,
+      info->dstImage, info->dstImageLayout, regions.size(), regions.data(), info->filter);
+  }
+
+
+  void DxvkCommandList::copyBufferCore10(VkCommandBuffer cmdBuffer, const VkCopyBufferInfo2* info) {
+    small_vector<VkBufferCopy, 4> regions(info->regionCount);
+
+    for (uint32_t i = 0; i < info->regionCount; i++) {
+      const auto& r = info->pRegions[i];
+      regions[i] = { r.srcOffset, r.dstOffset, r.size };
+    }
+
+    m_vkd->vkCmdCopyBuffer(cmdBuffer, info->srcBuffer, info->dstBuffer, regions.size(), regions.data());
+  }
+
+
+  void DxvkCommandList::copyBufferToImageCore10(VkCommandBuffer cmdBuffer, const VkCopyBufferToImageInfo2* info) {
+    small_vector<VkBufferImageCopy, 4> regions(info->regionCount);
+
+    for (uint32_t i = 0; i < info->regionCount; i++) {
+      const auto& r = info->pRegions[i];
+      regions[i] = { r.bufferOffset, r.bufferRowLength, r.bufferImageHeight,
+                     r.imageSubresource, r.imageOffset, r.imageExtent };
+    }
+
+    m_vkd->vkCmdCopyBufferToImage(cmdBuffer, info->srcBuffer,
+      info->dstImage, info->dstImageLayout, regions.size(), regions.data());
+  }
+
+
+  void DxvkCommandList::copyImageCore10(VkCommandBuffer cmdBuffer, const VkCopyImageInfo2* info) {
+    small_vector<VkImageCopy, 4> regions(info->regionCount);
+
+    for (uint32_t i = 0; i < info->regionCount; i++) {
+      const auto& r = info->pRegions[i];
+      regions[i] = { r.srcSubresource, r.srcOffset, r.dstSubresource, r.dstOffset, r.extent };
+    }
+
+    m_vkd->vkCmdCopyImage(cmdBuffer, info->srcImage, info->srcImageLayout,
+      info->dstImage, info->dstImageLayout, regions.size(), regions.data());
+  }
+
+
+  void DxvkCommandList::copyImageToBufferCore10(VkCommandBuffer cmdBuffer, const VkCopyImageToBufferInfo2* info) {
+    small_vector<VkBufferImageCopy, 4> regions(info->regionCount);
+
+    for (uint32_t i = 0; i < info->regionCount; i++) {
+      const auto& r = info->pRegions[i];
+      regions[i] = { r.bufferOffset, r.bufferRowLength, r.bufferImageHeight,
+                     r.imageSubresource, r.imageOffset, r.imageExtent };
+    }
+
+    m_vkd->vkCmdCopyImageToBuffer(cmdBuffer, info->srcImage, info->srcImageLayout,
+      info->dstBuffer, regions.size(), regions.data());
+  }
+
+
+  void DxvkCommandList::resolveImageCore10(VkCommandBuffer cmdBuffer, const VkResolveImageInfo2* info) {
+    small_vector<VkImageResolve, 4> regions(info->regionCount);
+
+    for (uint32_t i = 0; i < info->regionCount; i++) {
+      const auto& r = info->pRegions[i];
+      regions[i] = { r.srcSubresource, r.srcOffset, r.dstSubresource, r.dstOffset, r.extent };
+    }
+
+    m_vkd->vkCmdResolveImage(cmdBuffer, info->srcImage, info->srcImageLayout,
+      info->dstImage, info->dstImageLayout, regions.size(), regions.data());
   }
 
 }
