@@ -228,7 +228,8 @@ namespace dxvk {
     m_checkpoints   (device->getCheckpointBuffer()),
     m_hasExtendedDynamicState(device->features().extExtendedDynamicState.extendedDynamicState),
     m_hasMaintenance5(device->features().khrMaintenance5.maintenance5),
-    m_hasMaintenance6(device->features().khrMaintenance6.maintenance6) {
+    m_hasMaintenance6(device->features().khrMaintenance6.maintenance6),
+    m_renderPasses  (device->renderPasses()) {
     const auto& graphicsQueue = m_device->queues().graphics;
     const auto& transferQueue = m_device->queues().transfer;
 
@@ -461,6 +462,12 @@ namespace dxvk {
     // We will re-apply heap bindings first thing in a
     // new command list, so reset this flag here
     m_descriptorHeapInvalidated = false;
+
+    // Framebuffers go before the views they use
+    for (auto framebuffer : m_framebuffers)
+      m_vkd->vkDestroyFramebuffer(m_vkd->device(), framebuffer, nullptr);
+
+    m_framebuffers.clear();
 
     // Free resources and other objects
     // that are no longer in use
@@ -880,6 +887,18 @@ namespace dxvk {
 
   void DxvkCommandList::beginSecondaryCommandBuffer(
           VkCommandBufferInheritanceInfo inheritanceInfo) {
+    if (m_renderPasses) {
+      // Without dynamic rendering, a compatible render pass replaces the rendering info
+      auto rendering = static_cast<const VkCommandBufferInheritanceRenderingInfo*>(inheritanceInfo.pNext);
+
+      if (!rendering || rendering->sType != VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO)
+        throw DxvkError("DxvkCommandList: Secondary command buffer without inherited rendering info");
+
+      inheritanceInfo.renderPass = m_renderPasses->getCompatibleRenderPass(*rendering);
+      inheritanceInfo.subpass = 0u;
+      inheritanceInfo.pNext = rendering->pNext;
+    }
+
     VkCommandBufferInheritanceDescriptorHeapInfoEXT heapInheritance = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_DESCRIPTOR_HEAP_INFO_EXT };
 
     VkBindHeapInfoEXT samplerHeap = { };
@@ -1051,6 +1070,26 @@ namespace dxvk {
       VkDeviceSize dataSize = range->getAllocationOffset() - baseOffset;
       addStatCtr(DxvkStatCounter::DescriptorHeapUsed, dataSize);
     }
+  }
+
+
+  void DxvkCommandList::beginRenderPass(
+          DxvkCmdBuffer             cmdBuffer,
+    const VkRenderingInfo&          info) {
+    DxvkRenderPassBegin pass = m_renderPasses->beginRendering(info);
+    m_framebuffers.push_back(pass.framebuffer);
+
+    VkRenderPassBeginInfo beginInfo = { VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO };
+    beginInfo.renderPass = pass.renderPass;
+    beginInfo.framebuffer = pass.framebuffer;
+    beginInfo.renderArea = info.renderArea;
+    beginInfo.clearValueCount = pass.clearValueCount;
+    beginInfo.pClearValues = pass.clearValues.data();
+
+    VkSubpassBeginInfo subpassInfo = { VK_STRUCTURE_TYPE_SUBPASS_BEGIN_INFO };
+    subpassInfo.contents = pass.contents;
+
+    m_vkd->vkCmdBeginRenderPass2(getCmdBuffer(cmdBuffer), &beginInfo, &subpassInfo);
   }
 
 

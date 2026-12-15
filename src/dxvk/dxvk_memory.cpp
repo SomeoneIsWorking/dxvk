@@ -191,17 +191,23 @@ namespace dxvk {
 
   DxvkResourceImageViewMap::DxvkResourceImageViewMap(
           DxvkMemoryAllocator*        allocator,
-          VkImage                     image)
-  : m_device(allocator->device()), m_image(image) {
+          VkImage                     image,
+          VkSampleCountFlagBits       samples)
+  : m_device(allocator->device()), m_image(image), m_samples(samples) {
 
   }
 
 
   DxvkResourceImageViewMap::~DxvkResourceImageViewMap() {
     auto vk = m_device->vkd();
+    auto renderPasses = m_device->renderPasses();
 
-    for (const auto& view : m_views)
+    for (const auto& view : m_views) {
+      if (renderPasses && (view.first.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)))
+        renderPasses->unregisterView(view.second.legacy.image.imageView);
+
       vk->vkDestroyImageView(vk->device(), view.second.legacy.image.imageView, nullptr);
+    }
   }
 
 
@@ -248,6 +254,9 @@ namespace dxvk {
 
       if (vr)
         Logger::warn(str::format("Failed to create legacy image view: ", vr));
+
+      if (renderTargetUsage && m_device->renderPasses())
+        m_device->renderPasses()->registerView(descriptor.legacy.image.imageView, key.format, m_samples);
     }
 
     if (shaderResourceUsage && m_device->canUseDescriptorHeap()) {
@@ -346,7 +355,7 @@ namespace dxvk {
   const DxvkDescriptor* DxvkResourceAllocation::createImageView(
     const DxvkImageViewKey&           key) {
     if (unlikely(!m_imageViews))
-      m_imageViews = new DxvkResourceImageViewMap(m_allocator, m_image);
+      m_imageViews = new DxvkResourceImageViewMap(m_allocator, m_image, m_imageSamples);
 
     return m_imageViews->createImageView(key);
   }
@@ -1338,6 +1347,7 @@ namespace dxvk {
     // Set up allocation object and bind memory
     allocation->m_flags.set(DxvkAllocationFlag::OwnsImage);
     allocation->m_image = image;
+    allocation->m_imageSamples = createInfo.samples;
 
     if (isFallback)
       allocation->m_flags.set(DxvkAllocationFlag::Fallback);
@@ -1433,6 +1443,7 @@ namespace dxvk {
     allocation->m_flags.set(DxvkAllocationFlag::Imported);
     allocation->m_resourceCookie = allocationInfo.resourceCookie;
     allocation->m_image = imageHandle;
+    allocation->m_imageSamples = createInfo.samples;
 
     return allocation;
   }

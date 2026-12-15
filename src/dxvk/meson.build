@@ -66,6 +66,7 @@ dxvk_src = [
   'dxvk_platform_exts.cpp',
   'dxvk_presenter.cpp',
   'dxvk_queue.cpp',
+  'dxvk_render_pass_cache.cpp',
   'dxvk_sampler.cpp',
   'dxvk_shader.cpp',
   'dxvk_shader_builtin.cpp',

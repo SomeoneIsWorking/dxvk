@@ -15,6 +15,7 @@
 #include "dxvk_limits.h"
 #include "dxvk_pipelayout.h"
 #include "dxvk_presenter.h"
+#include "dxvk_render_pass_cache.h"
 #include "dxvk_signal.h"
 #include "dxvk_sparse.h"
 #include "dxvk_stats.h"
@@ -598,7 +599,10 @@ namespace dxvk {
 
       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
 
-      m_vkd->vkCmdBeginRendering(getCmdBuffer(cmdBuffer), pRenderingInfo);
+      if (likely(!m_renderPasses))
+        m_vkd->vkCmdBeginRendering(getCmdBuffer(cmdBuffer), pRenderingInfo);
+      else
+        beginRenderPass(cmdBuffer, *pRenderingInfo);
     }
 
 
@@ -998,7 +1002,12 @@ namespace dxvk {
       if (unlikely(m_checkpoints))
         debugMarker(cmdBuffer, "EndRendering");
 
-      m_vkd->vkCmdEndRendering(getCmdBuffer(cmdBuffer));
+      if (likely(!m_renderPasses)) {
+        m_vkd->vkCmdEndRendering(getCmdBuffer(cmdBuffer));
+      } else {
+        VkSubpassEndInfo endInfo = { VK_STRUCTURE_TYPE_SUBPASS_END_INFO };
+        m_vkd->vkCmdEndRenderPass2(getCmdBuffer(cmdBuffer), &endInfo);
+      }
     }
 
 
@@ -1390,6 +1399,9 @@ namespace dxvk {
     bool                      m_hasExtendedDynamicState = false;
     bool                      m_hasMaintenance5 = false;
     bool                      m_hasMaintenance6 = false;
+
+    DxvkRenderPassCache*      m_renderPasses = nullptr;
+    std::vector<VkFramebuffer> m_framebuffers;
     
     Rc<DxvkCommandPool>       m_graphicsPool;
     Rc<DxvkCommandPool>       m_transferPool;
@@ -1497,6 +1509,10 @@ namespace dxvk {
     void countDescriptorStats(
       const Rc<DxvkResourceDescriptorRange>& range,
             VkDeviceSize                  baseOffset);
+
+    void beginRenderPass(
+            DxvkCmdBuffer             cmdBuffer,
+      const VkRenderingInfo&          info);
 
     void resetCheckpoints();
 

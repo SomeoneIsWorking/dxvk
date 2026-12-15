@@ -21,6 +21,7 @@ namespace dxvk {
     m_features          (caps.getFeatures()),
     m_properties        (caps.getProperties()),
     m_perfHints         (getPerfHints()),
+    m_renderPasses      (m_features.vk13.dynamicRendering ? nullptr : std::make_unique<DxvkRenderPassCache>(this)),
     m_objects           (this),
     m_checkpoints       (this),
     m_submissionQueue   (this, queueCallback) {
@@ -136,6 +137,11 @@ namespace dxvk {
       vk.vkCmdSetDepthBiasEnable = nullptr;
       vk.vkCmdSetPrimitiveRestartEnable = nullptr;
     }
+
+    if (!m_features.vk13.dynamicRendering) {
+      vk.vkCmdBeginRendering = nullptr;
+      vk.vkCmdEndRendering = nullptr;
+    }
   }
 
 
@@ -143,11 +149,12 @@ namespace dxvk {
     // Without graphicsPipelineLibraryIndependentInterpolationDecoration, we
     // cannot use this effectively in many games since no client API provides
     // interpoation qualifiers in vertex shaders.
-    // Libraries leave the extended dynamic state to the command buffer
+    // Libraries leave the extended dynamic state and attachments to the command buffer
     return m_features.extGraphicsPipelineLibrary.graphicsPipelineLibrary
         && m_properties.extGraphicsPipelineLibrary.graphicsPipelineLibraryIndependentInterpolationDecoration
         && m_features.extExtendedDynamicState.extendedDynamicState
         && m_features.extExtendedDynamicState2.extendedDynamicState2
+        && m_features.vk13.dynamicRendering
         && m_options.enableGraphicsPipelineLibrary != Tristate::False;
   }
 
@@ -162,6 +169,10 @@ namespace dxvk {
 
   bool DxvkDevice::canUseMixedSamples(const Rc<DxvkShader>& shader) const {
     if (!shader || !(shader->metadata().flags.test(DxvkShaderFlag::UsesSampleMask)))
+      return false;
+
+    // Per-attachment sample counts chain onto the pipeline's rendering info
+    if (!m_features.vk13.dynamicRendering)
       return false;
 
     return m_features.amdMixedAttachmentSamples
@@ -383,16 +394,57 @@ namespace dxvk {
   VkResult DxvkDevice::createGraphicsPipeline(
     const VkGraphicsPipelineCreateInfo&   info,
           VkPipeline*                     pipeline) const {
-    if (m_features.khrMaintenance5.maintenance5)
-      return m_vkd->vkCreateGraphicsPipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &info, nullptr, pipeline);
-
     VkGraphicsPipelineCreateInfo legacyInfo = info;
+    VkPipelineCreateFlags2CreateInfo flagsInfo = { };
+
+    if (m_renderPasses)
+      lowerPipelineRendering(legacyInfo, flagsInfo);
+
+    if (m_features.khrMaintenance5.maintenance5)
+      return m_vkd->vkCreateGraphicsPipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &legacyInfo, nullptr, pipeline);
+
     lowerPipelineCreateFlags(legacyInfo.pNext, legacyInfo.flags);
 
     DxvkShaderModuleStages stages(m_vkd, info.stageCount, info.pStages);
     legacyInfo.pStages = stages.stages();
 
     return m_vkd->vkCreateGraphicsPipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &legacyInfo, nullptr, pipeline);
+  }
+
+
+  void DxvkDevice::lowerPipelineRendering(
+          VkGraphicsPipelineCreateInfo&     info,
+          VkPipelineCreateFlags2CreateInfo& flagsInfo) const {
+    // The rendering info leads the chain, after the flags if there are any
+    auto next = static_cast<const VkBaseInStructure*>(info.pNext);
+    auto flags = next && next->sType == VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO
+      ? reinterpret_cast<const VkPipelineCreateFlags2CreateInfo*>(next) : nullptr;
+
+    if (flags)
+      next = next->pNext;
+
+    VkPipelineRenderingCreateInfo noAttachments = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
+    const VkPipelineRenderingCreateInfo* rendering = &noAttachments;
+
+    if (next && next->sType == VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO) {
+      rendering = reinterpret_cast<const VkPipelineRenderingCreateInfo*>(next);
+      next = next->pNext;
+    }
+
+    VkSampleCountFlagBits samples = info.pMultisampleState
+      ? info.pMultisampleState->rasterizationSamples
+      : VK_SAMPLE_COUNT_1_BIT;
+
+    info.renderPass = m_renderPasses->getCompatibleRenderPass(*rendering, samples);
+    info.subpass = 0u;
+
+    if (flags) {
+      flagsInfo = *flags;
+      flagsInfo.pNext = next;
+      info.pNext = &flagsInfo;
+    } else {
+      info.pNext = next;
+    }
   }
 
 
