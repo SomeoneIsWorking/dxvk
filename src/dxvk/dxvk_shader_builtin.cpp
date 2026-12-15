@@ -5,6 +5,7 @@
 #include <ir/passes/ir_pass_scalarize.h>
 
 #include "dxvk_shader_builtin.h"
+#include "dxvk_shader_ir.h"
 
 namespace dxvk {
 
@@ -624,7 +625,7 @@ namespace dxvk {
 
     // Ignore float control stuff for built-in shaders,
     // these should generally not be necessary.
-    spirv::SpirvBuilder::Options spirvOptions = { };
+    spirv::SpirvBuilder::Options spirvOptions = getDeviceSpirvOptions(m_options);
     spirvOptions.includeDebugNames = true;
 
     spirv::SpirvBuilder spirvBuilder(builder, m_resourceMapping, spirvOptions);
