@@ -456,6 +456,8 @@ namespace dxvk {
 
     bool hasCore13() const;
 
+    void hideFeatures(const std::string& names);
+
     void dropPromotedCore13Extensions();
 
     void promoteCore13Extensions();

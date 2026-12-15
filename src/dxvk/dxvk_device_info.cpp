@@ -681,6 +681,8 @@ namespace dxvk {
      && !m_featuresSupported.khrPresentId2.presentId2)
       m_featuresSupported.nvLowLatency2 = VK_FALSE;
 
+    hideFeatures(instance.options().hideFeatures);
+
     // Disable debug extensions if hang debugging is disabled
     if (!instance.debugFlags().test(DxvkDebugFlag::Hang)) {
       m_featuresSupported.khrDeviceFault.deviceFault = VK_FALSE;
@@ -1195,6 +1197,18 @@ namespace dxvk {
     #undef ENABLE_FEATURE
     #undef ENABLE_EXT
     #undef ENABLE_EXT_FEATURE
+  }
+
+
+  void DxvkDeviceCapabilities::hideFeatures(const std::string& names) {
+    for (const auto& name : str::split(names, ",")) {
+      Logger::info(str::format("Hiding device feature ", name));
+
+      for (const auto& f : getFeatureList()) {
+        if (f.readableName == name)
+          *f.featureSupported = VK_FALSE;
+      }
+    }
   }
 
 
