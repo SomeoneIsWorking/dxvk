@@ -940,6 +940,9 @@ namespace dxvk {
       ENABLE_FEATURE(core.features, shaderSampledImageArrayDynamicIndexing, true),
       ENABLE_FEATURE(core.features, shaderStorageBufferArrayDynamicIndexing, false),
       ENABLE_FEATURE(core.features, shaderStorageImageArrayDynamicIndexing, false),
+      /* Vulkan 1.2 devices write typed UAVs through these; 1.3 implies them with format_feature_flags2 */
+      ENABLE_FEATURE(core.features, shaderStorageImageReadWithoutFormat, false),
+      ENABLE_FEATURE(core.features, shaderStorageImageWriteWithoutFormat, false),
       ENABLE_FEATURE(core.features, sparseBinding, false),
       ENABLE_FEATURE(core.features, sparseResidencyBuffer, false),
       ENABLE_FEATURE(core.features, sparseResidencyImage2D, false),
