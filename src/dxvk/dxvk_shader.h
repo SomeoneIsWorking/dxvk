@@ -378,8 +378,8 @@ namespace dxvk {
    * \brief Shader code collection
    * 
    * Manages shader stage and shader module create structures that can
-   * be passed to pipeline creation. Vulkan shader modules are not used,
-   * instead we rely on maintenance5 functionality.
+   * be passed to pipeline creation. Shader modules are created only for
+   * devices without maintenance5, see \ref DxvkDevice::createGraphicsPipeline.
    */
   class DxvkShaderStageInfo {
     

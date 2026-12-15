@@ -1125,7 +1125,7 @@ namespace dxvk {
       ENABLE_EXT(khrLoadStoreOpNone, false),
 
       /* Maintenance features, relied on in various parts of the code */
-      ENABLE_EXT_FEATURE(khrMaintenance5, maintenance5, true),
+      ENABLE_EXT_FEATURE(khrMaintenance5, maintenance5, false),
       ENABLE_EXT_FEATURE(khrMaintenance6, maintenance6, false),
       ENABLE_EXT_FEATURE(khrMaintenance7, maintenance7, false),
       ENABLE_EXT_FEATURE(khrMaintenance8, maintenance8, false),

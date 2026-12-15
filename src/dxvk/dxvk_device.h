@@ -484,6 +484,31 @@ namespace dxvk {
       const DxvkDescriptorSetLayoutBinding* bindings);
 
     /**
+     * \brief Creates a graphics pipeline
+     *
+     * Every graphics pipeline goes through here. Without maintenance5,
+     * create flags move to the legacy field, which must hold them, and
+     * inline shader module infos become shader module objects.
+     * \param [in] info Pipeline create info. Any
+     *    \c VkPipelineCreateFlags2CreateInfo must head its \c pNext chain.
+     * \param [out] pipeline Pipeline handle
+     */
+    VkResult createGraphicsPipeline(
+      const VkGraphicsPipelineCreateInfo&   info,
+            VkPipeline*                     pipeline) const;
+
+    /**
+     * \brief Creates a compute pipeline
+     *
+     * Same rules as \ref createGraphicsPipeline.
+     * \param [in] info Pipeline create info
+     * \param [out] pipeline Pipeline handle
+     */
+    VkResult createComputePipeline(
+      const VkComputePipelineCreateInfo&    info,
+            VkPipeline*                     pipeline) const;
+
+    /**
      * \brief Creates built-in compute pipeline
      *
      * \param [in] layout Pipeline layout
