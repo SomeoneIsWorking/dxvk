@@ -684,9 +684,15 @@ namespace dxvk {
       const VkDeviceSize*           pOffsets,
       const VkDeviceSize*           pSizes,
       const VkDeviceSize*           pStrides) {
-      m_vkd->vkCmdBindVertexBuffers2(getCmdBuffer(),
-        firstBinding, bindingCount, pBuffers, pOffsets,
-        pSizes, pStrides);
+      if (likely(m_hasExtendedDynamicState)) {
+        m_vkd->vkCmdBindVertexBuffers2(getCmdBuffer(),
+          firstBinding, bindingCount, pBuffers, pOffsets,
+          pSizes, pStrides);
+      } else {
+        // Strides are pipeline state there, and fetches bound by the buffer
+        m_vkd->vkCmdBindVertexBuffers(getCmdBuffer(),
+          firstBinding, bindingCount, pBuffers, pOffsets);
+      }
     }
     
     void cmdLaunchCuKernel(VkCuLaunchInfoNVX launchInfo) {

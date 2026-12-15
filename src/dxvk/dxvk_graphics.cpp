@@ -806,7 +806,7 @@ namespace dxvk {
     const DxvkDevice*                     device,
     const DxvkGraphicsPipelineStateInfo&  state,
     const DxvkGraphicsPipelineShaders&    shaders) {
-    if (state.useDynamicVertexStrides())
+    if (state.useDynamicVertexStrides() && device->features().extExtendedDynamicState.extendedDynamicState)
       dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
 
     if (!shaders.hasRasterizerDiscard()) {

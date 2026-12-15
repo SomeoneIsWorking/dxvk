@@ -7888,7 +7888,7 @@ namespace dxvk {
     std::array<VkDeviceSize, MaxNumVertexBindings> strides;
     
     bool oldDynamicStrides = m_flags.test(DxvkContextFlag::GpDynamicVertexStrides);
-    bool newDynamicStrides = true;
+    bool newDynamicStrides = m_features.test(DxvkContextFeature::ExtendedDynamicState);
 
     // Set buffer handles and offsets for active bindings
     for (uint32_t i = 0; i < m_state.gp.state.il.bindingCount(); i++) {
