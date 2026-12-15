@@ -6,6 +6,7 @@
 #include <dxvk_dummy_frag.h>
 
 #include <algorithm>
+#include <cstring>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -16,6 +17,8 @@ namespace dxvk {
 
   bool DxvkShaderLinkage::eq(const DxvkShaderLinkage& other) const {
     bool eq = fsDualSrcBlend  == other.fsDualSrcBlend
+           && fsLowerDualSrcBlend == other.fsLowerDualSrcBlend
+           && !std::memcmp(&fsDualSrcBlendState, &other.fsDualSrcBlendState, sizeof(fsDualSrcBlendState))
            && fsFlatShading   == other.fsFlatShading
            && sampleLocations == other.sampleLocations
            && semanticIo      == other.semanticIo;
@@ -41,6 +44,14 @@ namespace dxvk {
   size_t DxvkShaderLinkage::hash() const {
     DxvkHashState hash;
     hash.add(uint32_t(fsDualSrcBlend));
+    hash.add(uint32_t(fsLowerDualSrcBlend));
+    hash.add(uint32_t(fsDualSrcBlendState.srcColorBlendFactor));
+    hash.add(uint32_t(fsDualSrcBlendState.dstColorBlendFactor));
+    hash.add(uint32_t(fsDualSrcBlendState.colorBlendOp));
+    hash.add(uint32_t(fsDualSrcBlendState.srcAlphaBlendFactor));
+    hash.add(uint32_t(fsDualSrcBlendState.dstAlphaBlendFactor));
+    hash.add(uint32_t(fsDualSrcBlendState.alphaBlendOp));
+    hash.add(uint32_t(fsDualSrcBlendState.colorWriteMask));
     hash.add(uint32_t(fsFlatShading));
     hash.add(uint32_t(sampleLocations));
     hash.add(uint32_t(semanticIo));

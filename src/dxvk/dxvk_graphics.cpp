@@ -3,6 +3,7 @@
 #include "../util/util_time.h"
 
 #include "dxvk_device.h"
+#include "dxvk_dual_source_blend.h"
 #include "dxvk_graphics.h"
 #include "dxvk_pipemanager.h"
 
@@ -320,6 +321,11 @@ namespace dxvk {
 
           if (writeMask) {
             cbAttachments[i] = state.omBlend[i].state();
+
+            // The fragment shader folds its second output into the first
+            if (!i && state.useDualSourceBlending() && !device->features().core.features.dualSrcBlend)
+              cbAttachments[i] = lowerDualSourceBlend(cbAttachments[i]).blend;
+
             cbAttachments[i].colorWriteMask = writeMask;
 
             // If we're rendering to an emulated alpha-only render target, fix up blending
@@ -895,13 +901,14 @@ namespace dxvk {
 
 
   DxvkGraphicsPipelineShaderState::DxvkGraphicsPipelineShaderState(
+    const DxvkDevice*                     device,
     const DxvkGraphicsPipelineShaders&    shaders,
     const DxvkGraphicsPipelineStateInfo&  state)
-  : vsInfo  (getLinkage(shaders, shaders.vs, state)),
-    tcsInfo (getLinkage(shaders, shaders.tcs, state)),
-    tesInfo (getLinkage(shaders, shaders.tes, state)),
-    gsInfo  (getLinkage(shaders, shaders.gs, state)),
-    fsInfo  (getLinkage(shaders, shaders.fs, state)) {
+  : vsInfo  (getLinkage(device, shaders, shaders.vs, state)),
+    tcsInfo (getLinkage(device, shaders, shaders.tcs, state)),
+    tesInfo (getLinkage(device, shaders, shaders.tes, state)),
+    gsInfo  (getLinkage(device, shaders, shaders.gs, state)),
+    fsInfo  (getLinkage(device, shaders, shaders.fs, state)) {
 
   }
 
@@ -927,6 +934,7 @@ namespace dxvk {
 
 
   DxvkShaderLinkage DxvkGraphicsPipelineShaderState::getLinkage(
+    const DxvkDevice*                     device,
     const DxvkGraphicsPipelineShaders&    shaders,
     const Rc<DxvkShader>&                 shader,
     const DxvkGraphicsPipelineStateInfo&  state) {
@@ -942,6 +950,12 @@ namespace dxvk {
       auto fsOutputMask = shaderMeta.outputs.computeMask();
 
       info.fsDualSrcBlend = state.useDualSourceBlending();
+
+      if (info.fsDualSrcBlend && !device->features().core.features.dualSrcBlend) {
+        info.fsDualSrcBlend = false;
+        info.fsLowerDualSrcBlend = true;
+        info.fsDualSrcBlendState = state.omBlend[0].state();
+      }
       info.fsFlatShading = state.rs.flatShading() && shader->metadata().flatShadingInputs;
       info.sampleLocations = state.useSampleLocations();
 

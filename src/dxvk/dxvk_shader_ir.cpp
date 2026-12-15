@@ -4,6 +4,7 @@
 
 #include <util/util_log.h>
 
+#include "dxvk_dual_source_blend.h"
 #include "dxvk_shader_ir.h"
 
 namespace dxvk {
@@ -2101,6 +2102,15 @@ namespace dxvk {
           io.add(dxbc_spv::ir::IoLocation(dxbc_spv::ir::IoEntryType::ePerVertex, 1u, 0xfu), dxbc_spv::ir::IoSemantic());
 
           ioPass.resolveUnusedOutputs(io);
+        }
+
+        if (m_metadata.stage == VK_SHADER_STAGE_FRAGMENT_BIT && linkage->fsLowerDualSrcBlend) {
+          auto lowering = lowerDualSourceBlend(linkage->fsDualSrcBlendState);
+
+          if (!lowering.exact)
+            Logger::warn(str::format(m_debugName, ": Dual-source blending approximated without dualSrcBlend"));
+
+          ioPass.lowerDualSourceBlend(lowering.shader);
         }
 
         if (m_metadata.stage == VK_SHADER_STAGE_FRAGMENT_BIT) {

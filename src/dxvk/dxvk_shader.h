@@ -220,6 +220,10 @@ namespace dxvk {
    */
   struct DxvkShaderLinkage {
     bool fsDualSrcBlend  = false;
+    /// The shader folds its second output into the first, for a
+    /// device without dual-source blending; blend state of RT 0
+    bool fsLowerDualSrcBlend = false;
+    VkPipelineColorBlendAttachmentState fsDualSrcBlendState = { };
     bool fsFlatShading   = false;
     bool sampleLocations = false;
     bool semanticIo      = false;

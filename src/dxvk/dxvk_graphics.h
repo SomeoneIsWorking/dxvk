@@ -242,6 +242,7 @@ namespace dxvk {
     DxvkGraphicsPipelineShaderState();
 
     DxvkGraphicsPipelineShaderState(
+      const DxvkDevice*                     device,
       const DxvkGraphicsPipelineShaders&    shaders,
       const DxvkGraphicsPipelineStateInfo&  state);
 
@@ -258,6 +259,7 @@ namespace dxvk {
   private:
 
     DxvkShaderLinkage getLinkage(
+      const DxvkDevice*                     device,
       const DxvkGraphicsPipelineShaders&    shaders,
       const Rc<DxvkShader>&                 shader,
       const DxvkGraphicsPipelineStateInfo&  state);
@@ -454,7 +456,7 @@ namespace dxvk {
       const DxvkGraphicsPipelineShaders&      shaders,
       const DxvkGraphicsPipelineStateInfo&    state,
             uint32_t                          specConstantMask)
-    : shState(shaders, state),
+    : shState(device, shaders, state),
       dyState(device, state, shaders),
       viState(device, state, shaders),
       prState(device, state, shaders),
