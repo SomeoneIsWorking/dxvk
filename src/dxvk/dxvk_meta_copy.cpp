@@ -1,4 +1,5 @@
 #include "dxvk_device.h"
+#include "dxvk_meta_bc_decode.h"
 #include "dxvk_meta_copy.h"
 #include "dxvk_shader_builtin.h"
 #include "dxvk_util.h"
@@ -489,12 +490,38 @@ namespace dxvk {
 
     ir::SsaDef layer = resourceIsLayered(kind) ? pushArgs.layerIndex : ir::SsaDef();
 
+    // BC data decoded into the image is addressed by block
+    bool isBlockData = lookupFormatInfo(key.srcFormat)->flags.test(DxvkFormatFlag::BlockCompressed);
+    ir::SsaDef texelInBlock = { };
+
+    if (isBlockData) {
+      ir::BasicType xyType(ir::ScalarType::eU32, 2u);
+      ir::SsaDef xy = helper.emitExtractVector(builder, coord, 0u, 2u);
+      ir::SsaDef two = builder.makeConstant(2u);
+      ir::SsaDef three = builder.makeConstant(3u);
+
+      texelInBlock = builder.add(ir::Op::IAnd(xyType, xy,
+        builder.add(ir::Op::CompositeConstruct(xyType, three, three))));
+      xy = builder.add(ir::Op::UShr(xyType, xy,
+        builder.add(ir::Op::CompositeConstruct(xyType, two, two))));
+
+      coord = coordDims > 2u
+        ? helper.emitConcatVector(builder, xy, helper.emitExtractVector(builder, coord, 2u, coordDims - 2u))
+        : xy;
+    }
+
     ir::SsaDef flatIndex = flattenBufferImageCoord(
       builder, helper, coord, layer, pushArgs.srcExtent);
 
     // Load source texel and do some format-specific processing.
     ir::BasicType valueType(helper.determineSampledType(key.bufferFormat, VK_IMAGE_ASPECT_COLOR_BIT), 4u);
     ir::SsaDef value = builder.add(ir::Op::BufferLoad(valueType, srv, flatIndex, 0u));
+
+    if (isBlockData) {
+      ir::SsaDef color = DxvkBcDecoder(builder, helper).decode(key.srcFormat, value, texelInBlock);
+      exportCopyToImagePs(builder, helper, key.dstAspects, color, ir::SsaDef(), ir::SsaDef());
+      return helper.buildShader(builder);
+    }
 
     switch (key.srcFormat) {
       case VK_FORMAT_S8_UINT: {

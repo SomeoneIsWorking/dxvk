@@ -67,6 +67,10 @@ namespace dxvk {
     // Image is likely to have a short lifetime
     VkBool32 transient = VK_FALSE;
 
+    // Format of the data uploaded to the image if it differs
+    // from the image format, a BC format the device decodes
+    VkFormat dataFormat = VK_FORMAT_UNDEFINED;
+
     // Image view formats that can
     // be used with this image
     uint32_t viewFormatCount = 0;
@@ -513,6 +517,15 @@ namespace dxvk {
      */
     const DxvkFormatInfo* formatInfo() const {
       return lookupFormatInfo(m_info.format);
+    }
+
+    /**
+     * \brief Format of data uploaded to the image
+     * \returns The BC format a decoded image takes
+     *    data in, otherwise the image format
+     */
+    VkFormat dataFormat() const {
+      return m_info.dataFormat ? m_info.dataFormat : m_info.format;
     }
     
     /**

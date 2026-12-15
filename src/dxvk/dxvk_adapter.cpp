@@ -148,7 +148,31 @@ namespace dxvk {
   }
 
 
+  VkFormat DxvkAdapter::getDecodedImageFormat(VkFormat format) const {
+    if (m_capabilities.getFeatures().core.features.textureCompressionBC)
+      return VK_FORMAT_UNDEFINED;
+
+    return getBcDecodedFormat(format);
+  }
+
+
   DxvkFormatFeatures DxvkAdapter::getFormatFeatures(VkFormat format) const {
+    VkFormat decoded = getDecodedImageFormat(format);
+
+    if (decoded) {
+      // Decoded images are sampled and copied, never rendered to or stored
+      constexpr VkFormatFeatureFlags2 supported = VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT
+        | VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT
+        | VK_FORMAT_FEATURE_2_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_2_TRANSFER_DST_BIT
+        | VK_FORMAT_FEATURE_2_BLIT_SRC_BIT;
+
+      DxvkFormatFeatures result = getFormatFeatures(decoded);
+      result.optimal &= supported;
+      result.linear = 0u;
+      result.buffer = 0u;
+      return result;
+    }
+
     auto vk = m_instance->vki();
 
     VkFormatProperties3 properties3 = { VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_3 };
@@ -176,6 +200,13 @@ namespace dxvk {
     info.tiling = query.tiling;
     info.usage  = query.usage;
     info.flags  = query.flags;
+
+    if (VkFormat decoded = getDecodedImageFormat(query.format)) {
+      // Decoding renders into the image
+      info.format = decoded;
+      info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+      info.flags &= ~(VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT);
+    }
 
     if (externalInfo.handleType)
       externalInfo.pNext = std::exchange(info.pNext, &externalInfo);

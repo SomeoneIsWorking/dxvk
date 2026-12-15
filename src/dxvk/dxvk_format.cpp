@@ -633,4 +633,29 @@ namespace dxvk {
     return format;
   }
 
+
+  VkFormat getBcDecodedFormat(VkFormat format) {
+    switch (format) {
+      case VK_FORMAT_BC1_RGB_UNORM_BLOCK:
+      case VK_FORMAT_BC1_RGBA_UNORM_BLOCK:
+      case VK_FORMAT_BC2_UNORM_BLOCK:
+      case VK_FORMAT_BC3_UNORM_BLOCK:
+        return VK_FORMAT_R8G8B8A8_UNORM;
+
+      case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
+      case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:
+      case VK_FORMAT_BC2_SRGB_BLOCK:
+      case VK_FORMAT_BC3_SRGB_BLOCK:
+        return VK_FORMAT_R8G8B8A8_SRGB;
+
+      case VK_FORMAT_BC4_UNORM_BLOCK:   return VK_FORMAT_R8_UNORM;
+      case VK_FORMAT_BC4_SNORM_BLOCK:   return VK_FORMAT_R8_SNORM;
+      case VK_FORMAT_BC5_UNORM_BLOCK:   return VK_FORMAT_R8G8_UNORM;
+      case VK_FORMAT_BC5_SNORM_BLOCK:   return VK_FORMAT_R8G8_SNORM;
+
+      default:
+        return VK_FORMAT_UNDEFINED;
+    }
+  }
+
 }
