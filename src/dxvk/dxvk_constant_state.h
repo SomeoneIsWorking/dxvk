@@ -86,6 +86,10 @@ namespace dxvk {
     float minDepthBounds;
     float maxDepthBounds;
 
+    bool enabled() const {
+      return minDepthBounds > 0.0f || maxDepthBounds < 1.0f;
+    }
+
     bool operator == (const DxvkDepthBounds& other) const {
       return minDepthBounds == other.minDepthBounds
           && maxDepthBounds == other.maxDepthBounds;

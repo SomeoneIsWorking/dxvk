@@ -2267,6 +2267,8 @@ namespace dxvk {
             VkFormat                  dstFormat,
             VkFormat                  srcFormat);
 
+    VkPipelineDepthStencilStateCreateInfo determineDepthStencilState() const;
+
     static VkStencilOpState convertStencilOp(
       const DxvkStencilOp&            op,
             bool                      writable);

@@ -1140,13 +1140,14 @@ namespace dxvk {
     void cmdSetDepthBounds(
             float                   minDepthBounds,
             float                   maxDepthBounds) {
-      auto cmdBuffer = getCmdBuffer();
-
-      m_vkd->vkCmdSetDepthBoundsTestEnable(cmdBuffer,
-        minDepthBounds > 0.0f || maxDepthBounds < 1.0f);
-
-      m_vkd->vkCmdSetDepthBounds(cmdBuffer,
+      m_vkd->vkCmdSetDepthBounds(getCmdBuffer(),
         minDepthBounds, maxDepthBounds);
+    }
+
+
+    void cmdSetDepthBoundsTestEnable(
+            VkBool32                depthBoundsTestEnable) {
+      m_vkd->vkCmdSetDepthBoundsTestEnable(getCmdBuffer(), depthBoundsTestEnable);
     }
 
 
