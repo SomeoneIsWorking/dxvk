@@ -79,6 +79,9 @@ namespace dxvk {
         m_features.set(DxvkContextFeature::SeparateDepthStencilAccess);
     }
 
+    if (m_device->features().core.features.multiViewport)
+      m_features.set(DxvkContextFeature::MultiViewport);
+
     // Add a fast path to query debug utils support
     if (m_device->debugFlags().test(DxvkDebugFlag::Capture))
       m_features.set(DxvkContextFeature::DebugUtils);
@@ -2771,6 +2774,14 @@ namespace dxvk {
   void DxvkContext::setViewports(
           uint32_t            viewportCount,
     const DxvkViewport*       viewports) {
+    if (unlikely(viewportCount > 1u && !m_features.test(DxvkContextFeature::MultiViewport))) {
+      if (!m_singleViewportLogged)
+        Logger::warn(str::format("DxvkContext: Device takes one viewport, using the first of ", viewportCount));
+
+      m_singleViewportLogged = true;
+      viewportCount = 1u;
+    }
+
     for (uint32_t i = 0; i < viewportCount; i++) {
       m_state.vp.viewports[i] = viewports[i].viewport;
       m_state.vp.scissorRects[i] = viewports[i].scissor;

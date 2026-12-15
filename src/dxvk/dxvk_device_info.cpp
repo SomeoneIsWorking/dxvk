@@ -914,7 +914,7 @@ namespace dxvk {
       ENABLE_FEATURE(core.features, largePoints, false),
       ENABLE_FEATURE(core.features, logicOp, false),
       ENABLE_FEATURE(core.features, multiDrawIndirect, true),
-      ENABLE_FEATURE(core.features, multiViewport, true),
+      ENABLE_FEATURE(core.features, multiViewport, false),
       ENABLE_FEATURE(core.features, occlusionQueryPrecise, true),
       ENABLE_FEATURE(core.features, pipelineStatisticsQuery, false),
       ENABLE_FEATURE(core.features, robustBufferAccess, true),

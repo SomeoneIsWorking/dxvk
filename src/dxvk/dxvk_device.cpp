@@ -834,6 +834,9 @@ namespace dxvk {
     if (m_features.vk12.shaderFloat16)
       m_shaderOptions.flags.set(DxvkShaderCompileFlag::Supports16BitArithmetic);
 
+    if (m_features.core.features.multiViewport)
+      m_shaderOptions.flags.set(DxvkShaderCompileFlag::SupportsMultiViewport);
+
     if (m_features.vk11.storagePushConstant16 && m_features.vk12.storagePushConstant8)
       m_shaderOptions.flags.set(DxvkShaderCompileFlag::SupportsSubDwordPushData);
 
