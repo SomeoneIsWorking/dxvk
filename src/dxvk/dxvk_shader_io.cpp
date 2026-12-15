@@ -45,7 +45,8 @@ namespace dxvk {
     const DxvkShaderIo&         inputs,
           VkShaderStageFlagBits prevStage,
     const DxvkShaderIo&         outputs,
-          bool                  matchSemantics) {
+          bool                  matchSemantics,
+          bool                  exactComponents) {
     for (uint32_t i = 0, j = 0; i < inputs.getVarCount(); i++) {
       // Ignore built-ins that don't need to be written by previous stage
       auto input = inputs.getVar(i);
@@ -77,6 +78,9 @@ namespace dxvk {
             input.location        != output.location ||
             input.componentIndex  != output.componentIndex ||
             input.componentCount  >  output.componentCount)
+          return false;
+
+        if (exactComponents && input.componentCount != output.componentCount)
           return false;
 
         // Only match semantics if explicitly requested, and ignore built-ins

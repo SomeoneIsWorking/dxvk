@@ -2133,15 +2133,18 @@ namespace dxvk {
         }
 
         bool matchSemantics = linkage->semanticIo && m_metadata.flags.test(DxvkShaderFlag::SemanticIo);
+        // Vertex inputs read attributes, which may carry more components than the shader reads
+        bool exactComponents = !m_info.options.flags.test(DxvkShaderCompileFlag::SupportsWiderOutputs)
+                            && m_metadata.stage != VK_SHADER_STAGE_VERTEX_BIT;
 
         if (m_metadata.stage != VK_SHADER_STAGE_COMPUTE_BIT && !DxvkShaderIo::checkStageCompatibility(
-            m_metadata.stage, m_metadata.inputs, linkage->prevStage, linkage->prevStageOutputs, matchSemantics)) {
+            m_metadata.stage, m_metadata.inputs, linkage->prevStage, linkage->prevStageOutputs, matchSemantics, exactComponents)) {
           auto prevStageIoMap = convertIoMap(linkage->prevStageOutputs, linkage->prevStage);
 
           if (matchSemantics)
             ioPass.resolveSemanticIo(prevStageIoMap);
 
-          ioPass.resolveMismatchedIo(convertShaderStage(linkage->prevStage), prevStageIoMap);
+          ioPass.resolveMismatchedIo(convertShaderStage(linkage->prevStage), prevStageIoMap, exactComponents);
         }
 
         if (m_metadata.stage == VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT)

@@ -72,6 +72,9 @@ namespace dxvk {
     /// Whether out-of-bounds raw and structured buffer accesses read zero
     /// and are dropped by the device. If not, shaders check bounds.
     SupportsRobustBufferAccess2 = 16u,
+    /// Whether an output may write more vector components than the next
+    /// stage reads. If not, such inputs are widened to match the outputs.
+    SupportsWiderOutputs        = 17u,
   };
 
   using DxvkShaderCompileFlags = Flags<DxvkShaderCompileFlag>;
