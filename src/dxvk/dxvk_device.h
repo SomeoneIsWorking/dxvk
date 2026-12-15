@@ -803,6 +803,8 @@ namespace dxvk {
     void recycleCommandList(
       const Rc<DxvkCommandList>& cmdList);
 
+    void unloadDisabledCommands();
+
     void determineShaderOptions();
 
     void logBindingModel();
