@@ -986,7 +986,7 @@ namespace dxvk {
       ENABLE_FEATURE(vk13, maintenance4, false),
       ENABLE_FEATURE(vk13, robustImageAccess, false),
       ENABLE_FEATURE(vk13, pipelineCreationCacheControl, false),
-      ENABLE_FEATURE(vk13, shaderDemoteToHelperInvocation, true),
+      ENABLE_FEATURE(vk13, shaderDemoteToHelperInvocation, false),
       ENABLE_FEATURE(vk13, shaderZeroInitializeWorkgroupMemory, false),
       ENABLE_FEATURE(vk13, subgroupSizeControl, false),
       ENABLE_FEATURE(vk13, synchronization2, true),
