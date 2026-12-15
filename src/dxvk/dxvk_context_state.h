@@ -103,6 +103,8 @@ namespace dxvk {
     DescriptorBuffer,
     DescriptorHeap,
     DescriptorTemplates,
+    LoadOpNone,
+    SeparateDepthStencilAccess,
     FeatureCount
   };
 
