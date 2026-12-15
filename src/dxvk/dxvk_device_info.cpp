@@ -914,7 +914,7 @@ namespace dxvk {
       ENABLE_FEATURE(core.features, depthBounds, false),
       ENABLE_FEATURE(core.features, depthClamp, true),
       ENABLE_FEATURE(core.features, drawIndirectFirstInstance, false),
-      ENABLE_FEATURE(core.features, dualSrcBlend, true),
+      ENABLE_FEATURE(core.features, dualSrcBlend, false),
       ENABLE_FEATURE(core.features, fillModeNonSolid, true),
       ENABLE_FEATURE(core.features, fragmentStoresAndAtomics, true),
       ENABLE_FEATURE(core.features, fullDrawIndexUint32, true),
