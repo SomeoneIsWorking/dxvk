@@ -2852,6 +2852,10 @@ namespace dxvk {
   void DxvkContext::setDepthBounds(
           DxvkDepthBounds     depthBounds) {
     if (m_state.dyn.depthBounds != depthBounds) {
+      if (!m_features.test(DxvkContextFeature::ExtendedDynamicState)
+       && m_state.dyn.depthBounds.enabled() != depthBounds.enabled())
+        m_flags.set(DxvkContextFlag::GpDirtyPipelineState);
+
       m_state.dyn.depthBounds = depthBounds;
       m_flags.set(DxvkContextFlag::GpDirtyDepthBounds);
     }
@@ -3009,6 +3013,10 @@ namespace dxvk {
      || !m_state.dyn.depthStencilState.stencilOpFront().eq(ds.stencilOpFront())
      || !m_state.dyn.depthStencilState.stencilOpBack().eq(ds.stencilOpBack()))
       m_flags.set(DxvkContextFlag::GpDirtyStencilTest);
+
+    if (!m_features.test(DxvkContextFeature::ExtendedDynamicState)
+     && m_flags.any(DxvkContextFlag::GpDirtyDepthTest, DxvkContextFlag::GpDirtyStencilTest))
+      m_flags.set(DxvkContextFlag::GpDirtyPipelineState);
 
     m_state.dyn.depthStencilState = ds;
   }
@@ -6860,6 +6868,10 @@ namespace dxvk {
                 DxvkContextFlag::GpHasPushData,
                 DxvkContextFlag::GpIndependentSets);
 
+    // Depth-stencil state the device cannot set on the command buffer
+    if (!m_features.test(DxvkContextFeature::ExtendedDynamicState))
+      m_state.gp.state.ds = DxvkDsInfo(determineDepthStencilState());
+
     // Retrieve and bind actual Vulkan pipeline handle
     auto pipelineInfo = m_state.gp.pipeline->getPipelineHandle(m_state.gp.state);
 
@@ -8095,63 +8107,44 @@ namespace dxvk {
                              DxvkContextFlag::GpDynamicDepthTest))) {
       m_flags.clr(DxvkContextFlag::GpDirtyDepthTest);
 
-      auto dsReadOnlyAspects = m_state.gp.state.rt.getDepthStencilReadOnlyAspects();
-      bool writable = !(dsReadOnlyAspects & VK_IMAGE_ASPECT_DEPTH_BIT);
+      auto ds = determineDepthStencilState();
 
-      if (m_state.dyn.depthStencilState.depthTest()) {
-        bool written = writable &&
-          m_state.dyn.depthStencilState.depthTest() &&
-          m_state.dyn.depthStencilState.depthWrite();
-
-        m_cmd->cmdSetDepthTest(VK_TRUE);
-        m_cmd->cmdSetDepthWrite(written);
-        m_cmd->cmdSetDepthCompareOp(m_state.dyn.depthStencilState.depthCompareOp());
-
-        if (written)
-          m_state.om.attachmentMask.trackDepthWrite();
-
-        m_state.om.attachmentMask.trackDepthRead();
-      } else {
-        m_cmd->cmdSetDepthTest(VK_FALSE);
-        m_cmd->cmdSetDepthWrite(VK_FALSE);
-        m_cmd->cmdSetDepthCompareOp(VK_COMPARE_OP_ALWAYS);
+      if (m_features.test(DxvkContextFeature::ExtendedDynamicState)) {
+        m_cmd->cmdSetDepthTest(ds.depthTestEnable);
+        m_cmd->cmdSetDepthWrite(ds.depthWriteEnable);
+        m_cmd->cmdSetDepthCompareOp(ds.depthCompareOp);
       }
+
+      if (ds.depthWriteEnable)
+        m_state.om.attachmentMask.trackDepthWrite();
+
+      if (ds.depthTestEnable)
+        m_state.om.attachmentMask.trackDepthRead();
     }
 
     if (unlikely(m_flags.all(DxvkContextFlag::GpDirtyStencilTest,
                              DxvkContextFlag::GpDynamicStencilTest))) {
       m_flags.clr(DxvkContextFlag::GpDirtyStencilTest);
 
-      if (m_state.dyn.depthStencilState.stencilTest()) {
-        auto dsReadOnlyAspects = m_state.gp.state.rt.getDepthStencilReadOnlyAspects();
-        bool writable = !(dsReadOnlyAspects & VK_IMAGE_ASPECT_STENCIL_BIT);
+      auto ds = determineDepthStencilState();
 
-        auto front = convertStencilOp(m_state.dyn.depthStencilState.stencilOpFront(), writable);
-        auto back = convertStencilOp(m_state.dyn.depthStencilState.stencilOpBack(), writable);
+      if (m_features.test(DxvkContextFeature::ExtendedDynamicState)) {
+        m_cmd->cmdSetStencilTest(ds.stencilTestEnable);
+        m_cmd->cmdSetStencilOp(VK_STENCIL_FACE_FRONT_BIT, ds.front);
+        m_cmd->cmdSetStencilOp(VK_STENCIL_FACE_BACK_BIT, ds.back);
+      }
 
-        m_cmd->cmdSetStencilTest(VK_TRUE);
+      m_cmd->cmdSetStencilCompareMask(VK_STENCIL_FACE_FRONT_BIT, ds.front.compareMask);
+      m_cmd->cmdSetStencilCompareMask(VK_STENCIL_FACE_BACK_BIT, ds.back.compareMask);
 
-        m_cmd->cmdSetStencilOp(VK_STENCIL_FACE_FRONT_BIT, front);
-        m_cmd->cmdSetStencilOp(VK_STENCIL_FACE_BACK_BIT, back);
+      m_cmd->cmdSetStencilWriteMask(VK_STENCIL_FACE_FRONT_BIT, ds.front.writeMask);
+      m_cmd->cmdSetStencilWriteMask(VK_STENCIL_FACE_BACK_BIT, ds.back.writeMask);
 
-        m_cmd->cmdSetStencilCompareMask(VK_STENCIL_FACE_FRONT_BIT, front.compareMask);
-        m_cmd->cmdSetStencilCompareMask(VK_STENCIL_FACE_BACK_BIT, back.compareMask);
-
-        m_cmd->cmdSetStencilWriteMask(VK_STENCIL_FACE_FRONT_BIT, front.writeMask);
-        m_cmd->cmdSetStencilWriteMask(VK_STENCIL_FACE_BACK_BIT, back.writeMask);
-
-        if (front.writeMask | back.writeMask)
+      if (ds.stencilTestEnable) {
+        if (ds.front.writeMask | ds.back.writeMask)
           m_state.om.attachmentMask.trackStencilWrite();
 
         m_state.om.attachmentMask.trackStencilRead();
-      } else {
-        VkStencilOpState state = { };
-        state.compareOp = VK_COMPARE_OP_ALWAYS;
-
-        m_cmd->cmdSetStencilTest(VK_FALSE);
-        m_cmd->cmdSetStencilOp(VK_STENCIL_FACE_FRONT_AND_BACK, state);
-        m_cmd->cmdSetStencilCompareMask(VK_STENCIL_FACE_FRONT_AND_BACK, 0u);
-        m_cmd->cmdSetStencilWriteMask(VK_STENCIL_FACE_FRONT_AND_BACK, 0u);
       }
     }
 
@@ -8194,12 +8187,14 @@ namespace dxvk {
                              DxvkContextFlag::GpDynamicDepthBounds))) {
       m_flags.clr(DxvkContextFlag::GpDirtyDepthBounds);
 
+      if (m_features.test(DxvkContextFeature::ExtendedDynamicState))
+        m_cmd->cmdSetDepthBoundsTestEnable(m_state.dyn.depthBounds.enabled());
+
       m_cmd->cmdSetDepthBounds(
         m_state.dyn.depthBounds.minDepthBounds,
         m_state.dyn.depthBounds.maxDepthBounds);
 
-      if (m_state.dyn.depthBounds.minDepthBounds > 0.0f
-       || m_state.dyn.depthBounds.maxDepthBounds < 1.0f)
+      if (m_state.dyn.depthBounds.enabled())
         m_state.om.attachmentMask.trackDepthRead();
     }
   }
@@ -10748,6 +10743,38 @@ namespace dxvk {
     // Sparse resources can alias, need to ignore.
     return !(image.isTracked(m_trackingId, DxvkAccess::Write))
         && !(image.info().flags & VK_IMAGE_CREATE_SPARSE_BINDING_BIT);
+  }
+
+
+  VkPipelineDepthStencilStateCreateInfo DxvkContext::determineDepthStencilState() const {
+    VkPipelineDepthStencilStateCreateInfo result = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+    result.depthCompareOp = VK_COMPARE_OP_ALWAYS;
+    result.front.compareOp = VK_COMPARE_OP_ALWAYS;
+    result.back.compareOp = VK_COMPARE_OP_ALWAYS;
+    result.minDepthBounds = m_state.dyn.depthBounds.minDepthBounds;
+    result.maxDepthBounds = m_state.dyn.depthBounds.maxDepthBounds;
+
+    const auto& state = m_state.dyn.depthStencilState;
+    auto readOnlyAspects = m_state.gp.state.rt.getDepthStencilReadOnlyAspects();
+
+    if (m_state.gp.state.useDynamicDepthTest() && state.depthTest()) {
+      result.depthTestEnable = VK_TRUE;
+      result.depthWriteEnable = state.depthWrite() && !(readOnlyAspects & VK_IMAGE_ASPECT_DEPTH_BIT);
+      result.depthCompareOp = state.depthCompareOp();
+    }
+
+    if (m_state.gp.state.useDynamicStencilTest() && state.stencilTest()) {
+      bool writable = !(readOnlyAspects & VK_IMAGE_ASPECT_STENCIL_BIT);
+
+      result.stencilTestEnable = VK_TRUE;
+      result.front = convertStencilOp(state.stencilOpFront(), writable);
+      result.back = convertStencilOp(state.stencilOpBack(), writable);
+    }
+
+    if (m_device->features().core.features.depthBounds && m_state.gp.state.useDynamicDepthBounds())
+      result.depthBoundsTestEnable = m_state.dyn.depthBounds.enabled();
+
+    return result;
   }
 
 

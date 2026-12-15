@@ -319,6 +319,74 @@ namespace dxvk {
 
 
   /**
+   * \brief Packed depth-stencil state
+   *
+   * Depth and stencil tests where the device cannot set them on the
+   * command buffer, zero where it can. Stencil masks, the reference
+   * and the depth bounds stay dynamic.
+   */
+  class DxvkDsInfo {
+
+  public:
+
+    DxvkDsInfo() = default;
+
+    explicit DxvkDsInfo(const VkPipelineDepthStencilStateCreateInfo& ds)
+    : m_depthTestEnable       (uint32_t(ds.depthTestEnable)),
+      m_depthWriteEnable      (uint32_t(ds.depthWriteEnable)),
+      m_depthCompareOp        (uint32_t(ds.depthCompareOp)),
+      m_depthBoundsTestEnable (uint32_t(ds.depthBoundsTestEnable)),
+      m_stencilTestEnable     (uint32_t(ds.stencilTestEnable)),
+      m_frontFailOp           (uint32_t(ds.front.failOp)),
+      m_frontPassOp           (uint32_t(ds.front.passOp)),
+      m_frontDepthFailOp      (uint32_t(ds.front.depthFailOp)),
+      m_frontCompareOp        (uint32_t(ds.front.compareOp)),
+      m_backFailOp            (uint32_t(ds.back.failOp)),
+      m_backPassOp            (uint32_t(ds.back.passOp)),
+      m_backDepthFailOp       (uint32_t(ds.back.depthFailOp)),
+      m_backCompareOp         (uint32_t(ds.back.compareOp)),
+      m_reserved              (0) { }
+
+    VkPipelineDepthStencilStateCreateInfo unpack() const {
+      VkPipelineDepthStencilStateCreateInfo ds = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+      ds.depthTestEnable        = VkBool32(m_depthTestEnable);
+      ds.depthWriteEnable       = VkBool32(m_depthWriteEnable);
+      ds.depthCompareOp         = VkCompareOp(m_depthCompareOp);
+      ds.depthBoundsTestEnable  = VkBool32(m_depthBoundsTestEnable);
+      ds.stencilTestEnable      = VkBool32(m_stencilTestEnable);
+      ds.front.failOp           = VkStencilOp(m_frontFailOp);
+      ds.front.passOp           = VkStencilOp(m_frontPassOp);
+      ds.front.depthFailOp      = VkStencilOp(m_frontDepthFailOp);
+      ds.front.compareOp        = VkCompareOp(m_frontCompareOp);
+      ds.back.failOp            = VkStencilOp(m_backFailOp);
+      ds.back.passOp            = VkStencilOp(m_backPassOp);
+      ds.back.depthFailOp       = VkStencilOp(m_backDepthFailOp);
+      ds.back.compareOp         = VkCompareOp(m_backCompareOp);
+      ds.maxDepthBounds         = 1.0f;
+      return ds;
+    }
+
+  private:
+
+    uint32_t m_depthTestEnable        : 1;
+    uint32_t m_depthWriteEnable       : 1;
+    uint32_t m_depthCompareOp         : 3;
+    uint32_t m_depthBoundsTestEnable  : 1;
+    uint32_t m_stencilTestEnable      : 1;
+    uint32_t m_frontFailOp            : 3;
+    uint32_t m_frontPassOp            : 3;
+    uint32_t m_frontDepthFailOp       : 3;
+    uint32_t m_frontCompareOp         : 3;
+    uint32_t m_backFailOp             : 3;
+    uint32_t m_backPassOp             : 3;
+    uint32_t m_backDepthFailOp        : 3;
+    uint32_t m_backCompareOp          : 3;
+    uint32_t m_reserved               : 1;
+
+  };
+
+
+  /**
    * \brief Packed multisample info
    *
    * Stores the sample mask, sample count override
@@ -774,6 +842,7 @@ namespace dxvk {
     DxvkIaInfo              ia;
     DxvkIlInfo              il;
     DxvkRsInfo              rs;
+    DxvkDsInfo              ds;
     DxvkMsInfo              ms;
     DxvkOmInfo              om;
     DxvkRtInfo              rt;
