@@ -713,7 +713,10 @@ namespace dxvk {
 
       m_cmd.execCommands = true;
 
-      m_vkd->vkCmdBlitImage2(getCmdBuffer(), pBlitInfo);
+      if (m_hasCopyCommands2)
+        m_vkd->vkCmdBlitImage2(getCmdBuffer(), pBlitInfo);
+      else
+        blitImageCore10(getCmdBuffer(), pBlitInfo);
     }
     
     
@@ -774,7 +777,10 @@ namespace dxvk {
         debugMarker(cmdBuffer, "CopyBuffer");
 
       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
-      m_vkd->vkCmdCopyBuffer2(getCmdBuffer(cmdBuffer), copyInfo);
+      if (m_hasCopyCommands2)
+        m_vkd->vkCmdCopyBuffer2(getCmdBuffer(cmdBuffer), copyInfo);
+      else
+        copyBufferCore10(getCmdBuffer(cmdBuffer), copyInfo);
     }
     
     
@@ -785,7 +791,10 @@ namespace dxvk {
         debugMarker(cmdBuffer, "CopyBufferToImage");
 
       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
-      m_vkd->vkCmdCopyBufferToImage2(getCmdBuffer(cmdBuffer), copyInfo);
+      if (m_hasCopyCommands2)
+        m_vkd->vkCmdCopyBufferToImage2(getCmdBuffer(cmdBuffer), copyInfo);
+      else
+        copyBufferToImageCore10(getCmdBuffer(cmdBuffer), copyInfo);
     }
     
     
@@ -796,7 +805,10 @@ namespace dxvk {
         debugMarker(cmdBuffer, "CopyImage");
 
       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
-      m_vkd->vkCmdCopyImage2(getCmdBuffer(cmdBuffer), copyInfo);
+      if (m_hasCopyCommands2)
+        m_vkd->vkCmdCopyImage2(getCmdBuffer(cmdBuffer), copyInfo);
+      else
+        copyImageCore10(getCmdBuffer(cmdBuffer), copyInfo);
     }
     
     
@@ -807,7 +819,10 @@ namespace dxvk {
         debugMarker(cmdBuffer, "CopyImageToBuffer");
 
       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
-      m_vkd->vkCmdCopyImageToBuffer2(getCmdBuffer(cmdBuffer), copyInfo);
+      if (m_hasCopyCommands2)
+        m_vkd->vkCmdCopyImageToBuffer2(getCmdBuffer(cmdBuffer), copyInfo);
+      else
+        copyImageToBufferCore10(getCmdBuffer(cmdBuffer), copyInfo);
     }
 
 
@@ -1092,7 +1107,10 @@ namespace dxvk {
 
       m_cmd.execCommands = true;
 
-      m_vkd->vkCmdResolveImage2(getCmdBuffer(), resolveInfo);
+      if (m_hasCopyCommands2)
+        m_vkd->vkCmdResolveImage2(getCmdBuffer(), resolveInfo);
+      else
+        resolveImageCore10(getCmdBuffer(), resolveInfo);
     }
     
     
@@ -1389,7 +1407,15 @@ namespace dxvk {
     }
 
   private:
-    
+
+    // Vulkan 1.2 devices without VK_KHR_copy_commands2 take the Vulkan 1.0 commands
+    void blitImageCore10(VkCommandBuffer cmdBuffer, const VkBlitImageInfo2* info);
+    void copyBufferCore10(VkCommandBuffer cmdBuffer, const VkCopyBufferInfo2* info);
+    void copyBufferToImageCore10(VkCommandBuffer cmdBuffer, const VkCopyBufferToImageInfo2* info);
+    void copyImageCore10(VkCommandBuffer cmdBuffer, const VkCopyImageInfo2* info);
+    void copyImageToBufferCore10(VkCommandBuffer cmdBuffer, const VkCopyImageToBufferInfo2* info);
+    void resolveImageCore10(VkCommandBuffer cmdBuffer, const VkResolveImageInfo2* info);
+
     DxvkDevice*               m_device;
     Rc<vk::DeviceFn>          m_vkd;
     Rc<vk::InstanceFn>        m_vki;
@@ -1399,6 +1425,7 @@ namespace dxvk {
     bool                      m_hasExtendedDynamicState = false;
     bool                      m_hasMaintenance5 = false;
     bool                      m_hasMaintenance6 = false;
+    bool                      m_hasCopyCommands2 = false;
 
     DxvkRenderPassCache*      m_renderPasses = nullptr;
     std::vector<VkFramebuffer> m_framebuffers;
