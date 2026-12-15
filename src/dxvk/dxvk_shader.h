@@ -69,6 +69,9 @@ namespace dxvk {
     /// Whether shaders may use 64-bit integers. If not, constant
     /// buffers and UAV counters stay descriptors rather than addresses.
     SupportsInt64               = 15u,
+    /// Whether out-of-bounds raw and structured buffer accesses read zero
+    /// and are dropped by the device. If not, shaders check bounds.
+    SupportsRobustBufferAccess2 = 16u,
   };
 
   using DxvkShaderCompileFlags = Flags<DxvkShaderCompileFlag>;

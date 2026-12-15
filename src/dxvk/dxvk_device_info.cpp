@@ -1088,8 +1088,8 @@ namespace dxvk {
       ENABLE_EXT_FEATURE(extPresentTiming, presentAtAbsoluteTime, false),
       ENABLE_EXT_FEATURE(extPresentTiming, presentAtRelativeTime, false),
 
-      /* Robustness, all features effectively required for correctness */
-      ENABLE_EXT_FEATURE(extRobustness2, robustBufferAccess2, true),
+      /* Robustness; without robustBufferAccess2, shaders check buffer bounds */
+      ENABLE_EXT_FEATURE(extRobustness2, robustBufferAccess2, false),
       ENABLE_EXT_FEATURE(extRobustness2, robustImageAccess2, false),
       ENABLE_EXT_FEATURE(extRobustness2, nullDescriptor, false),
 
