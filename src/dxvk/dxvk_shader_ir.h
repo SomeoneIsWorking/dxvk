@@ -10,11 +10,22 @@
 
 #include <ir/passes/ir_pass_lower_io.h>
 
+#include <spirv/spirv_builder.h>
+
 #include "dxvk_shader.h"
 
 #include "../util/thread.h"
 
 namespace dxvk {
+
+  /**
+   * \brief SPIR-V options the device can consume
+   *
+   * Sets the SPIR-V version and the instructions that depend
+   * on device features; every SPIR-V the device runs uses them.
+   * \param [in] options Device shader options
+   */
+  dxbc_spv::spirv::SpirvBuilder::Options getDeviceSpirvOptions(const DxvkShaderOptions& options);
 
   /**
    * \brief IR shader properties

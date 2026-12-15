@@ -9,6 +9,15 @@
 
 namespace dxvk {
 
+  dxbc_spv::spirv::SpirvBuilder::Options getDeviceSpirvOptions(const DxvkShaderOptions& options) {
+    dxbc_spv::spirv::SpirvBuilder::Options result = { };
+    result.zeroInitializeLds = options.spirv.test(DxvkShaderSpirvFlag::SupportsZeroWorkgroupMemory);
+    result.spirvVersion = options.spirv.test(DxvkShaderSpirvFlag::SupportsSpirv16) ? 0x10600u : 0x10500u;
+    result.supportsDemote = options.spirv.test(DxvkShaderSpirvFlag::SupportsDemote);
+    return result;
+  }
+
+
   size_t DxvkIrShaderCreateInfo::hash() const {
     static_assert(std::is_trivially_copyable_v<DxvkShaderOptions>);
 
@@ -2153,14 +2162,11 @@ namespace dxvk {
     // Set up SPIR-V options. Only enable float controls if a sufficient subset
     // of features is supported; this avoids running into performance issues on
     // Nvidia where just enabling RTE on FP32 causes a ~20% performance drop.
-    dxbc_spv::spirv::SpirvBuilder::Options options = { };
+    dxbc_spv::spirv::SpirvBuilder::Options options = getDeviceSpirvOptions(m_info.options);
     options.includeDebugNames = true;
     options.nvRawAccessChains = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsNvRawAccessChains);
     options.dualSourceBlending = linkage && linkage->fsDualSrcBlend;
     options.zeroInitializeScratch = m_info.options.spirv.test(DxvkShaderSpirvFlag::ZeroScratchMemory);
-    options.zeroInitializeLds = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsZeroWorkgroupMemory);
-    options.spirvVersion = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsSpirv16) ? 0x10600u : 0x10500u;
-    options.supportsDemote = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsDemote);
 
     if (m_info.options.spirv.all(DxvkShaderSpirvFlag::IndependentDenormMode,
                                  DxvkShaderSpirvFlag::SupportsRte32,
