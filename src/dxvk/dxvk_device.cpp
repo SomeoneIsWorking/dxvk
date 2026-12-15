@@ -867,6 +867,9 @@ namespace dxvk {
     if (m_features.vk13.shaderZeroInitializeWorkgroupMemory)
       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsZeroWorkgroupMemory);
 
+    if (m_properties.core.properties.apiVersion >= VK_API_VERSION_1_3)
+      m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsSpirv16);
+
     // Enable game workarounds
     if (m_options.zeroShaderScratchMemory)
       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::ZeroScratchMemory);
