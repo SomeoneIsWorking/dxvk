@@ -71,6 +71,14 @@ namespace dxvk {
      && m_device->properties().extMultiDraw.maxMultiDrawCount >= DirectMultiDrawBatchSize)
       m_features.set(DxvkContextFeature::DirectMultiDraw);
 
+    // Attachments a pass does not touch can skip their load and store
+    if (m_device->features().khrLoadStoreOpNone) {
+      m_features.set(DxvkContextFeature::LoadOpNone);
+
+      if (m_device->properties().khrMaintenance7.separateDepthStencilAttachmentAccess)
+        m_features.set(DxvkContextFeature::SeparateDepthStencilAccess);
+    }
+
     // Add a fast path to query debug utils support
     if (m_device->debugFlags().test(DxvkDebugFlag::Capture))
       m_features.set(DxvkContextFeature::DebugUtils);
@@ -2003,7 +2011,7 @@ namespace dxvk {
           VkImageAspectFlags        discardAspects,
           VkImageAspectFlags        clearAspects,
           VkClearValue              clearValue) {
-    bool hasLoadOpNone = m_device->properties().khrMaintenance7.separateDepthStencilAttachmentAccess;
+    bool hasLoadOpNone = m_features.test(DxvkContextFeature::SeparateDepthStencilAccess);
 
     DxvkColorAttachmentOps colorOp;
     colorOp.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
@@ -2611,7 +2619,7 @@ namespace dxvk {
 
     // If we don't have maintenance7 support, we need to pretend that accessing
     // one of depth or stencil also accesses the other aspect in the same way
-    if (!m_device->properties().khrMaintenance7.separateDepthStencilAttachmentAccess)
+    if (!m_features.test(DxvkContextFeature::SeparateDepthStencilAccess))
       m_state.om.attachmentMask.unifyDepthStencilAccess();
 
     // Use attachment access info to set the final load/store ops
@@ -2660,7 +2668,9 @@ namespace dxvk {
     if (access == DxvkAccess::None) {
       // If the attachment is not accessed at all, we can set both the
       // load and store op to NONE if supported by the implementation.
-      attachment.loadOp = VK_ATTACHMENT_LOAD_OP_NONE;
+      attachment.loadOp = m_features.test(DxvkContextFeature::LoadOpNone)
+        ? VK_ATTACHMENT_LOAD_OP_NONE
+        : VK_ATTACHMENT_LOAD_OP_LOAD;
       attachment.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
     } else if (access == DxvkAccess::Read) {
       // Unlike clears, we don't treat DONT_CARE as a write. If the
@@ -4191,7 +4201,7 @@ namespace dxvk {
           renderingInfo.pStencilAttachment = &stencilInfo;
 
         if (imageView->info().aspects != aspect) {
-          if (m_device->properties().khrMaintenance7.separateDepthStencilAttachmentAccess) {
+          if (m_features.test(DxvkContextFeature::SeparateDepthStencilAccess)) {
             if (!(aspect & VK_IMAGE_ASPECT_DEPTH_BIT)) {
               attachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_NONE;
               attachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
@@ -5728,7 +5738,7 @@ namespace dxvk {
         if (depthMode == VK_RESOLVE_MODE_NONE) {
           attachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
 
-          if (m_device->properties().khrMaintenance7.separateDepthStencilAttachmentAccess) {
+          if (m_features.test(DxvkContextFeature::SeparateDepthStencilAccess)) {
             attachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_NONE;
             attachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
           }
@@ -5745,7 +5755,7 @@ namespace dxvk {
         } else {
           stencilInfo.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
 
-          if (m_device->properties().khrMaintenance7.separateDepthStencilAttachmentAccess) {
+          if (m_features.test(DxvkContextFeature::SeparateDepthStencilAccess)) {
             stencilInfo.loadOp = VK_ATTACHMENT_LOAD_OP_NONE;
             stencilInfo.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
           }
@@ -6444,7 +6454,7 @@ namespace dxvk {
       depthStencilAspects = depthTarget.view->info().aspects;
       depthStencilWritable = vk::getWritableAspectsForLayout(depthTarget.view->info().layout);
 
-      if (!m_device->properties().khrMaintenance7.separateDepthStencilAttachmentAccess && depthStencilWritable)
+      if (!m_features.test(DxvkContextFeature::SeparateDepthStencilAccess) && depthStencilWritable)
         depthStencilWritable = depthStencilAspects;
 
       depthInfo.imageView = depthTarget.view->handle();
