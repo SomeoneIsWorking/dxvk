@@ -141,4 +141,15 @@ namespace dxvk {
    */
   VkFormat getLinearFormat(VkFormat format);
 
+  /**
+   * \brief Queries the format a BC format decodes to
+   *
+   * Images on devices without BC support use this format
+   * and decode BC data on upload.
+   * \param [in] format Format
+   * \returns Decoded format, or \c VK_FORMAT_UNDEFINED
+   *    if \c format is not a BC format.
+   */
+  VkFormat getBcDecodedFormat(VkFormat format);
+
 }

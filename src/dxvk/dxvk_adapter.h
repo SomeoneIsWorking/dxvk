@@ -202,6 +202,18 @@ namespace dxvk {
       const DxvkFormatQuery&          query) const;
 
     /**
+     * \brief Queries the format images of a given format use
+     *
+     * Without BC support, BC images use the decoded format
+     * and their uploads decode the data.
+     * \param [in] format Requested image format
+     * \returns Decoded format, or \c VK_FORMAT_UNDEFINED
+     *    if images use the requested format.
+     */
+    VkFormat getDecodedImageFormat(
+            VkFormat                  format) const;
+
+    /**
      * \brief Retrieves queue family indices
      * \returns Indices for all queue families
      */

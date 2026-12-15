@@ -260,7 +260,16 @@ namespace dxvk {
 
 
   Rc<DxvkImageView> DxvkImage::createView(
-    const DxvkImageViewKey& info) {
+    const DxvkImageViewKey& key) {
+    DxvkImageViewKey info = key;
+
+    if (m_info.dataFormat) {
+      VkFormat decoded = getBcDecodedFormat(info.format);
+
+      if (decoded)
+        info.format = decoded;
+    }
+
     std::unique_lock lock(m_viewMutex);
 
     auto entry = m_views.emplace(std::piecewise_construct,

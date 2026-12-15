@@ -273,7 +273,27 @@ namespace dxvk {
   Rc<DxvkImage> DxvkDevice::createImage(
     const DxvkImageCreateInfo&  createInfo,
           VkMemoryPropertyFlags memoryType) {
-    return new DxvkImage(this, createInfo, m_objects.memoryManager(), memoryType);
+    VkFormat decoded = m_adapter->getDecodedImageFormat(createInfo.format);
+
+    if (!decoded)
+      return new DxvkImage(this, createInfo, m_objects.memoryManager(), memoryType);
+
+    // The image holds decoded texels, which uploads render into
+    DxvkImageCreateInfo decodedInfo = createInfo;
+    decodedInfo.dataFormat = createInfo.format;
+    decodedInfo.format = decoded;
+    decodedInfo.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    decodedInfo.flags &= ~(VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT);
+
+    small_vector<VkFormat, 4u> viewFormats;
+
+    for (uint32_t i = 0u; i < createInfo.viewFormatCount; i++) {
+      VkFormat viewFormat = getBcDecodedFormat(createInfo.viewFormats[i]);
+      viewFormats.push_back(viewFormat ? viewFormat : createInfo.viewFormats[i]);
+    }
+
+    decodedInfo.viewFormats = viewFormats.data();
+    return new DxvkImage(this, decodedInfo, m_objects.memoryManager(), memoryType);
   }
   
   

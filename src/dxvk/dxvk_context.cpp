@@ -511,6 +511,9 @@ namespace dxvk {
           VkDeviceSize          rowAlignment,
           VkDeviceSize          sliceAlignment,
           VkFormat              srcFormat) {
+    if (!srcFormat)
+      srcFormat = dstImage->info().dataFormat;
+
     bool useFb = !formatsAreBufferCopyCompatible(dstImage->info().format, srcFormat)
               || dstImage->info().sampleCount != VK_SAMPLE_COUNT_1_BIT;
 
@@ -640,6 +643,11 @@ namespace dxvk {
           VkImageSubresourceLayers srcSubresource,
           VkOffset3D            srcOffset,
           VkExtent3D            srcExtent) {
+    if (srcImage->info().dataFormat) {
+      Logger::err(str::format("DxvkContext: Cannot read back decoded ", srcImage->info().dataFormat, " image"));
+      return;
+    }
+
     bool useFb = !formatsAreBufferCopyCompatible(srcImage->info().format, dstFormat);
 
     if (useFb) {
@@ -2765,6 +2773,9 @@ namespace dxvk {
           VkDeviceSize              sourceOffset,
           VkDeviceSize              subresourceAlignment,
           VkFormat                  format) {
+    if (!format)
+      format = image->info().dataFormat;
+
     // Always use framebuffer path for depth-stencil images since we know
     // they are writeable and can't use Vulkan transfer queues. Stencil
     // data is interleaved and needs to be decoded manually anyway.
@@ -3729,6 +3740,13 @@ namespace dxvk {
     this->endCurrentPass(true);
     this->invalidateState();
 
+    // Block-aligned copies into decoded BC images end at the mip edge
+    if (image->info().dataFormat) {
+      VkExtent3D mipExtent = image->mipLevelExtent(imageSubresource.mipLevel);
+      imageExtent.width = std::min(imageExtent.width, mipExtent.width - uint32_t(imageOffset.x));
+      imageExtent.height = std::min(imageExtent.height, mipExtent.height - uint32_t(imageOffset.y));
+    }
+
     // Ensure we can render to the destination image
     bool isDepthStencil = image->formatInfo()->aspectMask & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
 
@@ -3771,7 +3789,8 @@ namespace dxvk {
           srcName ? srcName : "unknown", ")").c_str()));
     }
 
-    // Check source format and compute the actual pitches
+    // Check source format and compute the actual pitches. BC data
+    // decoded into the image is laid out in blocks.
     auto formatInfo = lookupFormatInfo(bufferFormat);
 
     if (formatInfo->flags.test(DxvkFormatFlag::MultiPlane)) {
@@ -3779,12 +3798,13 @@ namespace dxvk {
       return;
     }
 
-    VkDeviceSize rowPitch = imageExtent.width * formatInfo->elementSize;
+    VkExtent3D dataExtent = util::computeBlockCount(imageExtent, formatInfo->blockSize);
+    VkDeviceSize rowPitch = dataExtent.width * formatInfo->elementSize;
 
     if (bufferRowAlignment > formatInfo->elementSize)
       rowPitch = bufferRowAlignment >= rowPitch ? bufferRowAlignment : align(rowPitch, bufferRowAlignment);
 
-    VkDeviceSize slicePitch = imageExtent.height * rowPitch;
+    VkDeviceSize slicePitch = dataExtent.height * rowPitch;
 
     if (bufferSliceAlignment > formatInfo->elementSize)
       slicePitch = bufferSliceAlignment >= slicePitch ? bufferSliceAlignment : align(slicePitch, bufferSliceAlignment);
@@ -10820,6 +10840,11 @@ namespace dxvk {
     // we can do in Vulkan, and these formats cannot be reinterpreted.
     auto imageFormatInfo = lookupFormatInfo(imageFormat);
     auto bufferFormatInfo = lookupFormatInfo(bufferFormat);
+
+    // BC data for an image that holds decoded texels needs decoding
+    if (imageFormatInfo->flags.test(DxvkFormatFlag::BlockCompressed)
+     != bufferFormatInfo->flags.test(DxvkFormatFlag::BlockCompressed))
+      return false;
 
     return !((imageFormatInfo->aspectMask | bufferFormatInfo->aspectMask) & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT));
   }
