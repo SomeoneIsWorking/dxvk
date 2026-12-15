@@ -611,6 +611,8 @@ namespace dxvk {
     rsInfo.depthClampEnable         = VK_TRUE;
     rsInfo.polygonMode              = state.rs.polygonMode();
     rsInfo.depthBiasEnable          = state.rs.depthBiasEnable();
+    rsInfo.cullMode                 = state.rs.cullMode();
+    rsInfo.frontFace                = state.rs.frontFace();
     rsInfo.lineWidth                = 1.0f;
 
     // Set up depth clip state. Require depth clip support,
@@ -658,6 +660,8 @@ namespace dxvk {
         && rsInfo.rasterizerDiscardEnable  == other.rsInfo.rasterizerDiscardEnable
         && rsInfo.polygonMode              == other.rsInfo.polygonMode
         && rsInfo.depthBiasEnable          == other.rsInfo.depthBiasEnable
+        && rsInfo.cullMode                 == other.rsInfo.cullMode
+        && rsInfo.frontFace                == other.rsInfo.frontFace
         && rsInfo.lineWidth                == other.rsInfo.lineWidth;
     }
 
@@ -688,6 +692,8 @@ namespace dxvk {
     hash.add(rsInfo.rasterizerDiscardEnable);
     hash.add(rsInfo.polygonMode);
     hash.add(rsInfo.depthBiasEnable);
+    hash.add(rsInfo.cullMode);
+    hash.add(rsInfo.frontFace);
     hash.add(bit::cast<uint32_t>(rsInfo.lineWidth));
 
     hash.add(rsXfbStreamInfo.rasterizationStream);
@@ -815,8 +821,10 @@ namespace dxvk {
 
       if (device->features().extExtendedDynamicState2.extendedDynamicState2)
         dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE;
-      dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_CULL_MODE;
-      dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_FRONT_FACE;
+      if (device->features().extExtendedDynamicState.extendedDynamicState) {
+        dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_CULL_MODE;
+        dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_FRONT_FACE;
+      }
 
       if (state.useDynamicDepthBounds() && device->features().core.features.depthBounds) {
         dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_DEPTH_BOUNDS;

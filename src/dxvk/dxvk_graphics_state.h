@@ -237,6 +237,8 @@ namespace dxvk {
       m_lineMode        (uint32_t(lineMode)),
       m_depthBiasEnable (0),
       m_viewportCount   (0),
+      m_cullMode        (0),
+      m_frontFace       (0),
       m_reserved        (0) { }
     
     VkBool32 depthClipEnable() const {
@@ -279,6 +281,22 @@ namespace dxvk {
       m_viewportCount = count;
     }
 
+    VkCullModeFlags cullMode() const {
+      return VkCullModeFlags(m_cullMode);
+    }
+
+    void setCullMode(VkCullModeFlags cullMode) {
+      m_cullMode = uint32_t(cullMode);
+    }
+
+    VkFrontFace frontFace() const {
+      return VkFrontFace(m_frontFace);
+    }
+
+    void setFrontFace(VkFrontFace frontFace) {
+      m_frontFace = uint32_t(frontFace);
+    }
+
     bool eq(const DxvkRsInfo& other) const {
       return !std::memcmp(this, &other, sizeof(*this));
     }
@@ -293,7 +311,9 @@ namespace dxvk {
     uint32_t m_lineMode               : 2;
     uint32_t m_depthBiasEnable        : 1;
     uint32_t m_viewportCount          : 5;
-    uint32_t m_reserved               : 13;
+    uint32_t m_cullMode               : 2;
+    uint32_t m_frontFace              : 1;
+    uint32_t m_reserved               : 10;
   
   };
 
