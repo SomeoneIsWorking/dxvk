@@ -414,7 +414,7 @@ namespace dxvk {
     std::lock_guard lock(m_surfaceMutex);
 
     m_dirtySurface = true;
-    m_surfaceStatus = VK_SUCCESS;
+    m_surfaceRetry = { };
   }
 
 
@@ -593,7 +593,7 @@ namespace dxvk {
     if (m_preferredExtent != extent) {
       m_preferredExtent = extent;
       m_dirtySwapchain = true;
-      m_surfaceStatus = VK_SUCCESS;
+      m_surfaceRetry = { };
     }
   }
 
@@ -639,6 +639,26 @@ namespace dxvk {
 
 
   VkResult Presenter::recreateSwapChain() {
+    // A window that refused its surface or swap chain is retried when it changes or a second later
+    if (m_surfaceStatus < 0 && high_resolution_clock::now() < m_surfaceRetry)
+      return m_surfaceStatus;
+
+    VkResult vr = recreateSurfaceAndSwapChain();
+
+    if (vr < 0 && m_surfaceStatus >= 0)
+      Logger::err(str::format("Presenter: Window refused a swap chain: ", vr, ", retrying each second"));
+    else if (vr >= 0 && m_surfaceStatus < 0)
+      Logger::info("Presenter: Window takes a swap chain again");
+
+    if (vr < 0)
+      m_surfaceRetry = high_resolution_clock::now() + std::chrono::seconds(1);
+
+    m_surfaceStatus = vr;
+    return vr;
+  }
+
+
+  VkResult Presenter::recreateSurfaceAndSwapChain() {
     VkResult vr;
 
     if (m_swapchain)
@@ -652,10 +672,6 @@ namespace dxvk {
     }
 
     if (!m_surface) {
-      // A window that refused a surface is retried once it changes
-      if (m_surfaceStatus != VK_SUCCESS)
-        return m_surfaceStatus;
-
       vr = createSurface();
 
       if (vr == VK_SUCCESS)
@@ -924,6 +940,12 @@ namespace dxvk {
     if (m_device->features().nvLowLatency2)
       latencyInfo.pNext = std::exchange(swapInfo.pNext, &latencyInfo);
 
+    if ((status = m_vkd->vkCreateSwapchainKHR(m_vkd->device(), &swapInfo, nullptr, &m_swapchain))) {
+      if (m_surfaceStatus >= 0)
+        Logger::err(str::format("Presenter: Failed to create Vulkan swapchain: ", status));
+      return status;
+    }
+
     Logger::info(str::format(
       "Presenter: Actual swapchain properties:"
       "\n  Format:          ", swapInfo.imageFormat,
@@ -937,11 +959,6 @@ namespace dxvk {
 
     if (m_timingMode.presentStage)
       Logger::info(str::format("Presenter: Using present stage ", VkPresentStageFlagBitsEXT(m_timingMode.presentStage)));
-
-    if ((status = m_vkd->vkCreateSwapchainKHR(m_vkd->device(), &swapInfo, nullptr, &m_swapchain))) {
-      Logger::err(str::format("Presenter: Failed to create Vulkan swapchain: ", status));
-      return status;
-    }
     
     // Import actual swap chain images
     std::vector<VkImage> images;
@@ -1930,10 +1947,9 @@ namespace dxvk {
   VkResult Presenter::createSurface() {
     VkResult vr = m_surfaceProc(&m_surface);
 
-    if (vr != VK_SUCCESS && m_surfaceStatus == VK_SUCCESS)
-      Logger::err(str::format("Presenter: Failed to create Vulkan surface: ", vr, ", retrying when the window changes"));
+    if (vr != VK_SUCCESS && m_surfaceStatus >= 0)
+      Logger::err(str::format("Presenter: Failed to create Vulkan surface: ", vr));
 
-    m_surfaceStatus = vr;
     return vr;
   }
 

@@ -383,6 +383,7 @@ namespace dxvk {
     bool                        m_dirtySurface = false;
 
     VkResult                    m_surfaceStatus = VK_SUCCESS;
+    high_resolution_clock::time_point m_surfaceRetry = { };
     high_resolution_clock::time_point m_lastUnpresented = { };
 
     bool                        m_hasPresentId = false;
@@ -519,6 +520,8 @@ namespace dxvk {
             uint64_t                  dstTimeDomainId);
 
     VkResult createSurface();
+
+    VkResult recreateSurfaceAndSwapChain();
 
     void paceWithoutSwapchain();
 
