@@ -983,7 +983,7 @@ namespace dxvk {
       ENABLE_FEATURE(vk13, inlineUniformBlock, true),
       ENABLE_FEATURE(vk13, computeFullSubgroups, false),
       ENABLE_FEATURE(vk13, dynamicRendering, true),
-      ENABLE_FEATURE(vk13, maintenance4, true),
+      ENABLE_FEATURE(vk13, maintenance4, false),
       ENABLE_FEATURE(vk13, robustImageAccess, false),
       ENABLE_FEATURE(vk13, pipelineCreationCacheControl, false),
       ENABLE_FEATURE(vk13, shaderDemoteToHelperInvocation, true),

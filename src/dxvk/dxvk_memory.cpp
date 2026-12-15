@@ -2368,10 +2368,22 @@ namespace dxvk {
           VkMemoryRequirements2&  memoryRequirements) const {
     auto vk = m_device->vkd();
 
-    VkDeviceBufferMemoryRequirements info = { VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS };
-    info.pCreateInfo = &createInfo;
+    if (m_device->features().vk13.maintenance4) {
+      VkDeviceBufferMemoryRequirements info = { VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS };
+      info.pCreateInfo = &createInfo;
 
-    vk->vkGetDeviceBufferMemoryRequirements(vk->device(), &info, &memoryRequirements);
+      vk->vkGetDeviceBufferMemoryRequirements(vk->device(), &info, &memoryRequirements);
+      return true;
+    }
+
+    // Without maintenance4, ask a temporary buffer
+    VkBufferMemoryRequirementsInfo2 info = { VK_STRUCTURE_TYPE_BUFFER_MEMORY_REQUIREMENTS_INFO_2 };
+
+    if (vk->vkCreateBuffer(vk->device(), &createInfo, nullptr, &info.buffer) != VK_SUCCESS)
+      return false;
+
+    vk->vkGetBufferMemoryRequirements2(vk->device(), &info, &memoryRequirements);
+    vk->vkDestroyBuffer(vk->device(), info.buffer, nullptr);
     return true;
   }
 
@@ -2381,10 +2393,22 @@ namespace dxvk {
           VkMemoryRequirements2&  memoryRequirements) const {
     auto vk = m_device->vkd();
 
-    VkDeviceImageMemoryRequirements info = { VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS };
-    info.pCreateInfo = &createInfo;
+    if (m_device->features().vk13.maintenance4) {
+      VkDeviceImageMemoryRequirements info = { VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS };
+      info.pCreateInfo = &createInfo;
 
-    vk->vkGetDeviceImageMemoryRequirements(vk->device(), &info, &memoryRequirements);
+      vk->vkGetDeviceImageMemoryRequirements(vk->device(), &info, &memoryRequirements);
+      return true;
+    }
+
+    // Without maintenance4, ask a temporary image
+    VkImageMemoryRequirementsInfo2 info = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2 };
+
+    if (vk->vkCreateImage(vk->device(), &createInfo, nullptr, &info.image) != VK_SUCCESS)
+      return false;
+
+    vk->vkGetImageMemoryRequirements2(vk->device(), &info, &memoryRequirements);
+    vk->vkDestroyImage(vk->device(), info.image, nullptr);
     return true;
   }
 
