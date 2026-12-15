@@ -618,7 +618,23 @@ namespace dxvk {
     void cmdBindDescriptorSets(
             DxvkCmdBuffer             cmdBuffer,
       const VkBindDescriptorSetsInfo* info) {
-      m_vkd->vkCmdBindDescriptorSets2KHR(getCmdBuffer(cmdBuffer), info);
+      if (likely(m_hasMaintenance6)) {
+        m_vkd->vkCmdBindDescriptorSets2KHR(getCmdBuffer(cmdBuffer), info);
+        return;
+      }
+
+      // Without maintenance6, bind once per pipeline bind point the stages use
+      if (info->stageFlags & VK_SHADER_STAGE_ALL_GRAPHICS) {
+        m_vkd->vkCmdBindDescriptorSets(getCmdBuffer(cmdBuffer), VK_PIPELINE_BIND_POINT_GRAPHICS,
+          info->layout, info->firstSet, info->descriptorSetCount, info->pDescriptorSets,
+          info->dynamicOffsetCount, info->pDynamicOffsets);
+      }
+
+      if (info->stageFlags & VK_SHADER_STAGE_COMPUTE_BIT) {
+        m_vkd->vkCmdBindDescriptorSets(getCmdBuffer(cmdBuffer), VK_PIPELINE_BIND_POINT_COMPUTE,
+          info->layout, info->firstSet, info->descriptorSetCount, info->pDescriptorSets,
+          info->dynamicOffsetCount, info->pDynamicOffsets);
+      }
     }
 
 
@@ -1023,7 +1039,13 @@ namespace dxvk {
     void cmdPushConstants(
             DxvkCmdBuffer           cmdBuffer,
       const VkPushConstantsInfo*    info) {
-      m_vkd->vkCmdPushConstants2KHR(getCmdBuffer(cmdBuffer), info);
+      if (likely(m_hasMaintenance6)) {
+        m_vkd->vkCmdPushConstants2KHR(getCmdBuffer(cmdBuffer), info);
+        return;
+      }
+
+      m_vkd->vkCmdPushConstants(getCmdBuffer(cmdBuffer),
+        info->layout, info->stageFlags, info->offset, info->size, info->pValues);
     }
 
 
@@ -1355,6 +1377,8 @@ namespace dxvk {
     Rc<vk::InstanceFn>        m_vki;
 
     DxvkCheckpointBuffer*     m_checkpoints = nullptr;
+
+    bool                      m_hasMaintenance6 = false;
     
     Rc<DxvkCommandPool>       m_graphicsPool;
     Rc<DxvkCommandPool>       m_transferPool;
