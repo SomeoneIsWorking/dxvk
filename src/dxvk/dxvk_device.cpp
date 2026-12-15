@@ -771,6 +771,9 @@ namespace dxvk {
         DxvkShaderCompileFlag::LowerF32toF16);
     }
 
+    if (m_features.vk13.shaderZeroInitializeWorkgroupMemory)
+      m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsZeroWorkgroupMemory);
+
     // Enable game workarounds
     if (m_options.zeroShaderScratchMemory)
       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::ZeroScratchMemory);

@@ -13,4 +13,5 @@
 	branch = dxvk
 [submodule "subprojects/dxbc-spirv"]
 	path = subprojects/dxbc-spirv
-	url = https://github.com/doitsujin/dxbc-spirv.git
+	url = https://github.com/SomeoneIsWorking/dxbc-spirv.git
+	branch = android
