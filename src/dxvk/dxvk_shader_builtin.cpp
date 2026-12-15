@@ -626,7 +626,6 @@ namespace dxvk {
     // Ignore float control stuff for built-in shaders,
     // these should generally not be necessary.
     spirv::SpirvBuilder::Options spirvOptions = getDeviceSpirvOptions(m_options);
-    spirvOptions.includeDebugNames = true;
 
     spirv::SpirvBuilder spirvBuilder(builder, m_resourceMapping, spirvOptions);
     spirvBuilder.buildSpirvBinary();
