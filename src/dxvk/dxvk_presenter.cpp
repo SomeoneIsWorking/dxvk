@@ -123,8 +123,11 @@ namespace dxvk {
       if (vr == VK_NOT_READY && hasSwapchain)
         Logger::info("Presenter: Surface does not allow swapchain creation.");
 
-      if (vr != VK_SUCCESS)
+      if (vr != VK_SUCCESS) {
+        lock.unlock();
+        paceWithoutSwapchain();
         return softError(vr);
+      }
 
       PresenterSync sync = m_semaphores.at(m_frameIndex);
 
@@ -411,6 +414,7 @@ namespace dxvk {
     std::lock_guard lock(m_surfaceMutex);
 
     m_dirtySurface = true;
+    m_surfaceStatus = VK_SUCCESS;
   }
 
 
@@ -589,6 +593,7 @@ namespace dxvk {
     if (m_preferredExtent != extent) {
       m_preferredExtent = extent;
       m_dirtySwapchain = true;
+      m_surfaceStatus = VK_SUCCESS;
     }
   }
 
@@ -647,6 +652,10 @@ namespace dxvk {
     }
 
     if (!m_surface) {
+      // A window that refused a surface is retried once it changes
+      if (m_surfaceStatus != VK_SUCCESS)
+        return m_surfaceStatus;
+
       vr = createSurface();
 
       if (vr == VK_SUCCESS)
@@ -1921,10 +1930,30 @@ namespace dxvk {
   VkResult Presenter::createSurface() {
     VkResult vr = m_surfaceProc(&m_surface);
 
-    if (vr != VK_SUCCESS)
-      Logger::err(str::format("Presenter: Failed to create Vulkan surface: ", vr));
+    if (vr != VK_SUCCESS && m_surfaceStatus == VK_SUCCESS)
+      Logger::err(str::format("Presenter: Failed to create Vulkan surface: ", vr, ", retrying when the window changes"));
 
+    m_surfaceStatus = vr;
     return vr;
+  }
+
+
+  void Presenter::paceWithoutSwapchain() {
+    // Without a swap chain nothing waits for the display, so hold the app to its rate
+    double frameRate;
+
+    { std::lock_guard lock(m_timingMutex);
+      frameRate = std::abs(m_frameRateLimit);
+    }
+
+    auto interval = std::chrono::nanoseconds(uint64_t(1e9 / (frameRate > 0.0 ? frameRate : 60.0)));
+    auto now = high_resolution_clock::now();
+    auto next = m_lastUnpresented + interval;
+
+    if (now < next)
+      now = Sleep::sleepUntil(now, next);
+
+    m_lastUnpresented = now;
   }
 
 
