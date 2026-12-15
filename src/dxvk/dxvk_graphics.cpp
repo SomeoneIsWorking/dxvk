@@ -603,6 +603,10 @@ namespace dxvk {
     if ((rsInfo.rasterizerDiscardEnable = shaders.hasRasterizerDiscard()))
       return;
 
+    // Viewport count is zero where it is dynamic
+    vpInfo.viewportCount            = state.rs.viewportCount();
+    vpInfo.scissorCount             = state.rs.viewportCount();
+
     // Set up basic rasterization state
     rsInfo.depthClampEnable         = VK_TRUE;
     rsInfo.polygonMode              = state.rs.polygonMode();
@@ -646,7 +650,8 @@ namespace dxvk {
 
 
   bool DxvkGraphicsPipelinePreRasterizationState::eq(const DxvkGraphicsPipelinePreRasterizationState& other) const {
-    bool eq = tsInfo.patchControlPoints == other.tsInfo.patchControlPoints;
+    bool eq = tsInfo.patchControlPoints == other.tsInfo.patchControlPoints
+           && vpInfo.viewportCount == other.vpInfo.viewportCount;
 
     if (eq) {
       eq = rsInfo.depthClampEnable         == other.rsInfo.depthClampEnable
@@ -677,6 +682,7 @@ namespace dxvk {
   size_t DxvkGraphicsPipelinePreRasterizationState::hash() const {
     DxvkHashState hash;
     hash.add(tsInfo.patchControlPoints);
+    hash.add(vpInfo.viewportCount);
 
     hash.add(rsInfo.depthClampEnable);
     hash.add(rsInfo.rasterizerDiscardEnable);
@@ -797,8 +803,14 @@ namespace dxvk {
       dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
 
     if (!shaders.hasRasterizerDiscard()) {
-      dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT;
-      dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT;
+      if (device->features().extExtendedDynamicState.extendedDynamicState) {
+        dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT;
+        dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT;
+      } else {
+        dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VIEWPORT;
+        dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_SCISSOR;
+      }
+
       dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_DEPTH_BIAS;
 
       if (device->features().extExtendedDynamicState2.extendedDynamicState2)

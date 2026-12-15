@@ -1211,7 +1211,10 @@ namespace dxvk {
     void cmdSetScissor(
             uint32_t                scissorCount,
       const VkRect2D*               scissors) {
-      m_vkd->vkCmdSetScissorWithCount(getCmdBuffer(), scissorCount, scissors);
+      if (likely(m_hasExtendedDynamicState))
+        m_vkd->vkCmdSetScissorWithCount(getCmdBuffer(), scissorCount, scissors);
+      else
+        m_vkd->vkCmdSetScissor(getCmdBuffer(), 0u, scissorCount, scissors);
     }
 
 
@@ -1254,7 +1257,10 @@ namespace dxvk {
     void cmdSetViewport(
             uint32_t                viewportCount,
       const VkViewport*             viewports) {
-      m_vkd->vkCmdSetViewportWithCount(getCmdBuffer(), viewportCount, viewports);
+      if (likely(m_hasExtendedDynamicState))
+        m_vkd->vkCmdSetViewportWithCount(getCmdBuffer(), viewportCount, viewports);
+      else
+        m_vkd->vkCmdSetViewport(getCmdBuffer(), 0u, viewportCount, viewports);
     }
 
 
@@ -1374,6 +1380,7 @@ namespace dxvk {
 
     DxvkCheckpointBuffer*     m_checkpoints = nullptr;
 
+    bool                      m_hasExtendedDynamicState = false;
     bool                      m_hasMaintenance5 = false;
     bool                      m_hasMaintenance6 = false;
     

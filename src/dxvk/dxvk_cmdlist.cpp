@@ -226,6 +226,7 @@ namespace dxvk {
     m_vkd           (device->vkd()),
     m_vki           (device->vki()),
     m_checkpoints   (device->getCheckpointBuffer()),
+    m_hasExtendedDynamicState(device->features().extExtendedDynamicState.extendedDynamicState),
     m_hasMaintenance5(device->features().khrMaintenance5.maintenance5),
     m_hasMaintenance6(device->features().khrMaintenance6.maintenance6) {
     const auto& graphicsQueue = m_device->queues().graphics;

@@ -538,8 +538,18 @@ namespace dxvk {
 
     // Prepare dynamic states
     small_vector<VkDynamicState, 4> dynamicStates;
-    dynamicStates.push_back(VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT);
-    dynamicStates.push_back(VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT);
+
+    if (m_features.extExtendedDynamicState.extendedDynamicState) {
+      dynamicStates.push_back(VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT);
+      dynamicStates.push_back(VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT);
+    } else {
+      // Built-in passes draw with one viewport
+      vpState.viewportCount = 1u;
+      vpState.scissorCount = 1u;
+
+      dynamicStates.push_back(VK_DYNAMIC_STATE_VIEWPORT);
+      dynamicStates.push_back(VK_DYNAMIC_STATE_SCISSOR);
+    }
 
     for (uint32_t i = 0; i < state.dynamicStateCount; i++)
       dynamicStates.push_back(state.dynamicStates[i]);

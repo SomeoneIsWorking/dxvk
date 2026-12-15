@@ -82,7 +82,10 @@ namespace dxvk {
     if (m_device->features().core.features.multiViewport)
       m_features.set(DxvkContextFeature::MultiViewport);
 
-    // Without it, depth bias enable is pipeline state
+    // Without these, the state they make dynamic is pipeline state
+    if (m_device->features().extExtendedDynamicState.extendedDynamicState)
+      m_features.set(DxvkContextFeature::ExtendedDynamicState);
+
     if (m_device->features().extExtendedDynamicState2.extendedDynamicState2)
       m_features.set(DxvkContextFeature::ExtendedDynamicState2);
 
@@ -2804,6 +2807,12 @@ namespace dxvk {
 
     m_state.vp.viewportCount = viewportCount;
     m_flags.set(DxvkContextFlag::GpDirtyViewport);
+
+    if (!m_features.test(DxvkContextFeature::ExtendedDynamicState)
+     && m_state.gp.state.rs.viewportCount() != viewportCount) {
+      m_state.gp.state.rs.setViewportCount(viewportCount);
+      m_flags.set(DxvkContextFlag::GpDirtyPipelineState);
+    }
   }
   
   
@@ -2963,6 +2972,7 @@ namespace dxvk {
       rs.lineMode());
 
     rsInfo.setDepthBiasEnable(m_state.gp.state.rs.depthBiasEnable());
+    rsInfo.setViewportCount(m_state.gp.state.rs.viewportCount());
 
     if (!m_state.gp.state.rs.eq(rsInfo)) {
       m_flags.set(DxvkContextFlag::GpDirtyPipelineState,
