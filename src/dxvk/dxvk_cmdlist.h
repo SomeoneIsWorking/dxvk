@@ -650,8 +650,10 @@ namespace dxvk {
             VkDeviceSize            offset,
             VkDeviceSize            size,
             VkIndexType             indexType) {
-      m_vkd->vkCmdBindIndexBuffer2KHR(getCmdBuffer(),
-        buffer, offset, size, indexType);
+      if (likely(m_hasMaintenance5))
+        m_vkd->vkCmdBindIndexBuffer2KHR(getCmdBuffer(), buffer, offset, size, indexType);
+      else
+        m_vkd->vkCmdBindIndexBuffer(getCmdBuffer(), buffer, offset, indexType);
     }
 
 
@@ -1378,6 +1380,7 @@ namespace dxvk {
 
     DxvkCheckpointBuffer*     m_checkpoints = nullptr;
 
+    bool                      m_hasMaintenance5 = false;
     bool                      m_hasMaintenance6 = false;
     
     Rc<DxvkCommandPool>       m_graphicsPool;

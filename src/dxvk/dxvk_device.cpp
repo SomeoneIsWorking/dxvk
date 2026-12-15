@@ -285,6 +285,101 @@ namespace dxvk {
   }
 
 
+  /**
+   * \brief Shader stages as a device without maintenance5 takes them
+   *
+   * Copies the stage infos and replaces each inline shader module
+   * info with a shader module, destroyed with this object.
+   */
+  class DxvkShaderModuleStages {
+
+  public:
+
+    DxvkShaderModuleStages(
+      const Rc<vk::DeviceFn>&                 vkd,
+            uint32_t                          stageCount,
+      const VkPipelineShaderStageCreateInfo*  stages)
+    : m_vkd(vkd), m_stages(stages, stages + stageCount) {
+      for (auto& stage : m_stages) {
+        auto moduleInfo = static_cast<const VkShaderModuleCreateInfo*>(stage.pNext);
+
+        if (stage.module || !moduleInfo || moduleInfo->sType != VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO)
+          continue;
+
+        VkResult vr = m_vkd->vkCreateShaderModule(m_vkd->device(), moduleInfo, nullptr, &stage.module);
+
+        if (vr)
+          throw DxvkError(str::format("Failed to create shader module: ", vr));
+
+        m_modules.push_back(stage.module);
+        stage.pNext = moduleInfo->pNext;
+      }
+    }
+
+    ~DxvkShaderModuleStages() {
+      for (auto module : m_modules)
+        m_vkd->vkDestroyShaderModule(m_vkd->device(), module, nullptr);
+    }
+
+    const VkPipelineShaderStageCreateInfo* stages() const {
+      return m_stages.data();
+    }
+
+  private:
+
+    Rc<vk::DeviceFn>                                  m_vkd;
+    std::vector<VkPipelineShaderStageCreateInfo>      m_stages;
+    small_vector<VkShaderModule, 5u>                  m_modules;
+
+  };
+
+
+  static void lowerPipelineCreateFlags(const void*& pNext, VkPipelineCreateFlags& flags) {
+    auto flagsInfo = static_cast<const VkPipelineCreateFlags2CreateInfo*>(pNext);
+
+    if (!flagsInfo || flagsInfo->sType != VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO)
+      return;
+
+    if (flagsInfo->flags >> 32u)
+      throw DxvkError(str::format("Pipeline create flags 0x", std::hex, flagsInfo->flags, " need maintenance5"));
+
+    flags |= VkPipelineCreateFlags(flagsInfo->flags);
+    pNext = flagsInfo->pNext;
+  }
+
+
+  VkResult DxvkDevice::createGraphicsPipeline(
+    const VkGraphicsPipelineCreateInfo&   info,
+          VkPipeline*                     pipeline) const {
+    if (m_features.khrMaintenance5.maintenance5)
+      return m_vkd->vkCreateGraphicsPipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &info, nullptr, pipeline);
+
+    VkGraphicsPipelineCreateInfo legacyInfo = info;
+    lowerPipelineCreateFlags(legacyInfo.pNext, legacyInfo.flags);
+
+    DxvkShaderModuleStages stages(m_vkd, info.stageCount, info.pStages);
+    legacyInfo.pStages = stages.stages();
+
+    return m_vkd->vkCreateGraphicsPipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &legacyInfo, nullptr, pipeline);
+  }
+
+
+  VkResult DxvkDevice::createComputePipeline(
+    const VkComputePipelineCreateInfo&    info,
+          VkPipeline*                     pipeline) const {
+    if (m_features.khrMaintenance5.maintenance5)
+      return m_vkd->vkCreateComputePipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &info, nullptr, pipeline);
+
+    VkComputePipelineCreateInfo legacyInfo = info;
+    lowerPipelineCreateFlags(legacyInfo.pNext, legacyInfo.flags);
+
+    DxvkShaderModuleStages stages(m_vkd, 1u, &info.stage);
+    legacyInfo.stage = *stages.stages();
+
+    return m_vkd->vkCreateComputePipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &legacyInfo, nullptr, pipeline);
+  }
+
+
   VkPipeline DxvkDevice::createBuiltInComputePipeline(
     const DxvkPipelineLayout*             layout,
     const util::DxvkBuiltInShaderStage&   stage) {
@@ -320,8 +415,7 @@ namespace dxvk {
 
     VkPipeline pipeline = VK_NULL_HANDLE;
 
-    VkResult vr = m_vkd->vkCreateComputePipelines(m_vkd->device(),
-      VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);
+    VkResult vr = createComputePipeline(pipelineInfo, &pipeline);
 
     if (vr)
       throw DxvkError(str::format("Failed to create built-in compute pipeline: ", vr));
@@ -493,8 +587,7 @@ namespace dxvk {
 
     VkPipeline pipeline = VK_NULL_HANDLE;
 
-    VkResult vr = m_vkd->vkCreateGraphicsPipelines(m_vkd->device(),
-      VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);
+    VkResult vr = createGraphicsPipeline(pipelineInfo, &pipeline);
 
     if (vr)
       throw DxvkError(str::format("Failed to create built-in graphics pipeline: ", vr));
@@ -797,6 +890,10 @@ namespace dxvk {
 
     // ANV up to mesa 25.0.2 breaks when we *don't* explicitly write point size
     if (m_adapter->matchesDriver(VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA, Version(), Version(25, 0, 3)))
+      m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::ExportPointSize);
+
+    // Point size defaults to 1.0 only with maintenance5
+    if (!m_features.khrMaintenance5.maintenance5)
       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::ExportPointSize);
 
     if (m_features.nvRawAccessChains.shaderRawAccessChains)
