@@ -63,6 +63,9 @@ namespace dxvk {
     SemanticIo                  = 12u,
     /// Whether to explicitly use BDA for fully-bound constant buffers.
     LowerInBoundsCbvToBda       = 13u,
+    /// Whether shaders may select a viewport. If not, viewport
+    /// index outputs are dropped and inputs read zero.
+    SupportsMultiViewport       = 14u,
   };
 
   using DxvkShaderCompileFlags = Flags<DxvkShaderCompileFlag>;

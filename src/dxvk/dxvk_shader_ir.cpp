@@ -612,10 +612,24 @@ namespace dxvk {
 
 
     dxbc_spv::ir::Builder::iterator handleBuiltInInput(dxbc_spv::ir::Builder::iterator op) {
+      auto builtIn = dxbc_spv::ir::BuiltIn(op->getOperand(op->getFirstLiteralOperandIndex()));
+
+      if (builtIn == dxbc_spv::ir::BuiltIn::eViewportIndex && !m_info.options.flags.test(DxvkShaderCompileFlag::SupportsMultiViewport)) {
+        small_vector<dxbc_spv::ir::SsaDef, 16u> uses;
+        m_builder.getUses(op->getDef(), uses);
+
+        for (auto use : uses) {
+          if (m_builder.getOp(use).getOpCode() == dxbc_spv::ir::OpCode::eInputLoad)
+            m_builder.rewriteDef(use, m_builder.makeConstant(0u));
+          else
+            m_builder.remove(use);
+        }
+
+        return m_builder.iter(m_builder.removeOp(*op));
+      }
+
       if (m_stage == dxbc_spv::ir::ShaderStage::ePixel)
         handleInputInterpolation(op);
-
-      auto builtIn = dxbc_spv::ir::BuiltIn(op->getOperand(op->getFirstLiteralOperandIndex()));
 
       switch (builtIn) {
         case dxbc_spv::ir::BuiltIn::eIsFullyCovered: {
@@ -647,6 +661,16 @@ namespace dxvk {
         } break;
 
         case dxbc_spv::ir::BuiltIn::eViewportIndex: {
+          if (!m_info.options.flags.test(DxvkShaderCompileFlag::SupportsMultiViewport)) {
+            small_vector<dxbc_spv::ir::SsaDef, 16u> uses;
+            m_builder.getUses(op->getDef(), uses);
+
+            for (auto use : uses)
+              m_builder.remove(use);
+
+            return m_builder.iter(m_builder.removeOp(*op));
+          }
+
           m_metadata.flags.set(DxvkShaderFlag::ExportsViewport);
         } break;
 

@@ -105,6 +105,7 @@ namespace dxvk {
     DescriptorTemplates,
     LoadOpNone,
     SeparateDepthStencilAccess,
+    MultiViewport,
     FeatureCount
   };
 
