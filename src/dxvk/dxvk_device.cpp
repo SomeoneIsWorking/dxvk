@@ -24,6 +24,7 @@ namespace dxvk {
     m_objects           (this),
     m_checkpoints       (this),
     m_submissionQueue   (this, queueCallback) {
+    unloadDisabledCommands();
 
     if (adapter->kmtLocal()) {
       D3DKMT_CREATEDEVICE create = { };
@@ -107,6 +108,34 @@ namespace dxvk {
 
   bool DxvkDevice::isUnifiedMemoryArchitecture() const {
     return m_adapter->isUnifiedMemoryArchitecture();
+  }
+
+
+  void DxvkDevice::unloadDisabledCommands() {
+    // The loader also resolves promoted commands under their extension
+    // names, which a driver may return for an extension left disabled
+    auto& vk = *m_vkd;
+
+    if (!m_features.extExtendedDynamicState.extendedDynamicState) {
+      vk.vkCmdBindVertexBuffers2 = nullptr;
+      vk.vkCmdSetCullMode = nullptr;
+      vk.vkCmdSetDepthBoundsTestEnable = nullptr;
+      vk.vkCmdSetDepthCompareOp = nullptr;
+      vk.vkCmdSetDepthTestEnable = nullptr;
+      vk.vkCmdSetDepthWriteEnable = nullptr;
+      vk.vkCmdSetFrontFace = nullptr;
+      vk.vkCmdSetPrimitiveTopology = nullptr;
+      vk.vkCmdSetScissorWithCount = nullptr;
+      vk.vkCmdSetStencilOp = nullptr;
+      vk.vkCmdSetStencilTestEnable = nullptr;
+      vk.vkCmdSetViewportWithCount = nullptr;
+    }
+
+    if (!m_features.extExtendedDynamicState2.extendedDynamicState2) {
+      vk.vkCmdSetRasterizerDiscardEnable = nullptr;
+      vk.vkCmdSetDepthBiasEnable = nullptr;
+      vk.vkCmdSetPrimitiveRestartEnable = nullptr;
+    }
   }
 
 
