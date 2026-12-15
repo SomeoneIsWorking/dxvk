@@ -2106,6 +2106,7 @@ namespace dxvk {
     options.zeroInitializeScratch = m_info.options.spirv.test(DxvkShaderSpirvFlag::ZeroScratchMemory);
     options.zeroInitializeLds = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsZeroWorkgroupMemory);
     options.spirvVersion = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsSpirv16) ? 0x10600u : 0x10500u;
+    options.supportsDemote = m_info.options.spirv.test(DxvkShaderSpirvFlag::SupportsDemote);
 
     if (m_info.options.spirv.all(DxvkShaderSpirvFlag::IndependentDenormMode,
                                  DxvkShaderSpirvFlag::SupportsRte32,

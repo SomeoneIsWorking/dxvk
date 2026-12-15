@@ -870,6 +870,9 @@ namespace dxvk {
     if (m_properties.core.properties.apiVersion >= VK_API_VERSION_1_3)
       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsSpirv16);
 
+    if (m_features.vk13.shaderDemoteToHelperInvocation)
+      m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDemote);
+
     // Enable game workarounds
     if (m_options.zeroShaderScratchMemory)
       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::ZeroScratchMemory);

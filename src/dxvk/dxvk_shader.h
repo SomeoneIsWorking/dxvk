@@ -120,6 +120,8 @@ namespace dxvk {
     SupportsZeroWorkgroupMemory = 23u,
     /// Whether the device takes SPIR-V 1.6 rather than 1.5.
     SupportsSpirv16             = 24u,
+    /// Whether demote to helper invocation is supported.
+    SupportsDemote              = 25u,
   };
 
   using DxvkShaderSpirvFlags = Flags<DxvkShaderSpirvFlag>;
