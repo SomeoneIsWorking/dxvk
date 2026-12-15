@@ -118,6 +118,8 @@ namespace dxvk {
     ZeroScratchMemory           = 22u,
     /// Whether shared memory can be zero-initialized.
     SupportsZeroWorkgroupMemory = 23u,
+    /// Whether the device takes SPIR-V 1.6 rather than 1.5.
+    SupportsSpirv16             = 24u,
   };
 
   using DxvkShaderSpirvFlags = Flags<DxvkShaderSpirvFlag>;
