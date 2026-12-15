@@ -92,6 +92,10 @@ namespace dxvk {
 
     /// Device name
     std::string deviceFilter;
+
+    /// Comma-separated device features and extensions to treat as
+    /// unsupported, so that their fallbacks can be tested anywhere
+    std::string hideFeatures;
   };
 
 }
