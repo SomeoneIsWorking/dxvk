@@ -2307,6 +2307,8 @@ namespace dxvk {
     options.bufferOptions.forceFormatForTypedUavRead = m_info.options.flags.test(DxvkShaderCompileFlag::TypedR32LoadRequiresFormat);
     options.bufferOptions.minStructureAlignment = ssboAlignment;
 
+    options.boundsOptions.boundCheckRawStructured = !m_info.options.flags.test(DxvkShaderCompileFlag::SupportsRobustBufferAccess2);
+
     options.scalarizeOptions.subDwordVectors = true;
 
     options.syncOptions.insertRovLocks = true;

@@ -978,6 +978,9 @@ namespace dxvk {
     if (m_features.core.features.shaderInt64)
       m_shaderOptions.flags.set(DxvkShaderCompileFlag::SupportsInt64);
 
+    if (m_features.extRobustness2.robustBufferAccess2)
+      m_shaderOptions.flags.set(DxvkShaderCompileFlag::SupportsRobustBufferAccess2);
+
     // On AMD, push constant BDA will not be worse than going through a descriptor
     if (m_features.core.features.shaderInt64
      && (m_adapter->matchesDriver(VK_DRIVER_ID_MESA_RADV)
