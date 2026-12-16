@@ -617,6 +617,13 @@ namespace dxvk {
     }
 
     /**
+     * \brief Zeroed resources for unbound descriptors
+     */
+    DxvkUnboundResources& getUnboundResources() {
+      return m_objects.dummyResources();
+    }
+
+    /**
      * \brief Queries sampler statistics
      * \returns Sampler stats
      */
