@@ -164,7 +164,7 @@ namespace dxvk {
   };
 
   // Subset of each texel and the anchor texels of subsets 1 and 2, per partition;
-  // from bcdec by Sergii Kudlai (MIT), https://github.com/iOrange/bcdec
+  // from bcdec by Sergii Kudlai (Unlicense), https://github.com/iOrange/bcdec
   inline constexpr std::array<uint32_t, 64> Bc7Partitions2 = {
     0xccccu, 0x8888u, 0xeeeeu, 0xecc8u, 0xc880u, 0xfeecu, 0xfec8u, 0xec80u,
     0xc800u, 0xffecu, 0xfe80u, 0xe800u, 0xffe8u, 0xff00u, 0xfff0u, 0xf000u,
