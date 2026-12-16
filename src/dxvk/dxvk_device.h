@@ -256,6 +256,16 @@ namespace dxvk {
     }
 
     /**
+     * \brief Elements a texel buffer view starts before its offset
+     *
+     * Non-zero only for views whose shaders add the offset, on devices
+     * that cannot place a texel buffer view at every dword.
+     * \param [in] key Buffer view properties
+     * \returns Element count
+     */
+    uint32_t getTexelBufferElementOffset(const DxvkBufferViewKey& key) const;
+
+    /**
      * \brief Get device status
      * 
      * This may report device loss in

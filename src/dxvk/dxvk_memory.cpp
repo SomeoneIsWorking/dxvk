@@ -85,13 +85,16 @@ namespace dxvk {
       std::tuple(key), std::tuple()).first->second;
 
     if (key.format) {
+      VkDeviceSize slack = m_device->getTexelBufferElementOffset(key)
+        * lookupFormatInfo(key.format)->elementSize;
+
       if (m_device->canUseDescriptorHeap()) {
         VkHostAddressRangeEXT hostAddress = descriptor.getHostAddressRange();
 
         VkTexelBufferDescriptorInfoEXT bufferInfo = { VK_STRUCTURE_TYPE_TEXEL_BUFFER_DESCRIPTOR_INFO_EXT };
         bufferInfo.format = key.format;
-        bufferInfo.addressRange.address = m_va + key.offset;
-        bufferInfo.addressRange.size = key.size;
+        bufferInfo.addressRange.address = m_va + key.offset - slack;
+        bufferInfo.addressRange.size = key.size + slack;
 
         VkResourceDescriptorInfoEXT info = { VK_STRUCTURE_TYPE_RESOURCE_DESCRIPTOR_INFO_EXT };
         info.type = (key.usage == VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT)
@@ -105,8 +108,8 @@ namespace dxvk {
           throw DxvkError(str::format("Failed to write Vulkan buffer view descriptor: ", vr));
       } else if (m_device->canUseDescriptorBuffer()) {
         VkDescriptorAddressInfoEXT bufferInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_ADDRESS_INFO_EXT };
-        bufferInfo.address = m_va + key.offset;
-        bufferInfo.range = key.size;
+        bufferInfo.address = m_va + key.offset - slack;
+        bufferInfo.range = key.size + slack;
         bufferInfo.format = key.format;
 
         VkDescriptorGetInfoEXT info = { VK_STRUCTURE_TYPE_DESCRIPTOR_GET_INFO_EXT };
@@ -133,8 +136,8 @@ namespace dxvk {
 
         info.buffer = m_buffer;
         info.format = key.format;
-        info.offset = key.offset + baseOffset;
-        info.range = key.size;
+        info.offset = key.offset + baseOffset - slack;
+        info.range = key.size + slack;
 
         VkResult vr = vk->vkCreateBufferView(
           vk->device(), &info, nullptr, &descriptor.legacy.bufferView);

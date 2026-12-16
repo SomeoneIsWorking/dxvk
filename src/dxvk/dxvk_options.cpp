@@ -26,6 +26,7 @@ namespace dxvk {
     allowFse              = config.getOption<bool>    ("dxvk.allowFse",               false);
     deviceFilter          = config.getOption<std::string>("dxvk.deviceFilter",        "");
     hideFeatures          = config.getOption<std::string>("dxvk.hideFeatures",        "");
+    bufferOffsetAlignment = config.getOption<int32_t> ("dxvk.bufferOffsetAlignment", 0);
     lowerSinCos           = config.getOption<Tristate>("dxvk.lowerSinCos",            Tristate::Auto);
     tilerMode             = config.getOption<Tristate>("dxvk.tilerMode",              Tristate::Auto);
 

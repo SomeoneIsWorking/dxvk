@@ -96,6 +96,10 @@ namespace dxvk {
     /// Comma-separated device features and extensions to treat as
     /// unsupported, so that their fallbacks can be tested anywhere
     std::string hideFeatures;
+
+    /// Smallest texel and storage buffer offset alignment to report, so
+    /// that fallbacks for coarse alignments can be tested anywhere
+    uint32_t bufferOffsetAlignment = 0u;
   };
 
 }

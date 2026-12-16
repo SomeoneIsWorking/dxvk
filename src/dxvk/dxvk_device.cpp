@@ -941,9 +941,28 @@ namespace dxvk {
   }
 
 
+  uint32_t DxvkDevice::getTexelBufferElementOffset(const DxvkBufferViewKey& key) const {
+    if (!key.shaderOffset || !m_shaderOptions.flags.test(DxvkShaderCompileFlag::TexelBufferElementOffsets))
+      return 0u;
+
+    VkDeviceSize remainder = key.offset % m_properties.core.properties.limits.minTexelBufferOffsetAlignment;
+    VkDeviceSize elementSize = lookupFormatInfo(key.format)->elementSize;
+
+    // Three-component formats cannot start at an aligned offset
+    if (remainder % elementSize)
+      return 0u;
+
+    return uint32_t(remainder / elementSize);
+  }
+
+
   void DxvkDevice::determineShaderOptions() {
     m_shaderOptions.minStorageBufferAlignment =
       m_properties.core.properties.limits.minStorageBufferOffsetAlignment;
+
+    // D3D places buffer views at any dword
+    if (m_properties.core.properties.limits.minTexelBufferOffsetAlignment > sizeof(uint32_t))
+      m_shaderOptions.flags.set(DxvkShaderCompileFlag::TexelBufferElementOffsets);
 
     if (m_features.vk12.shaderFloat16)
       m_shaderOptions.flags.set(DxvkShaderCompileFlag::Supports16BitArithmetic);

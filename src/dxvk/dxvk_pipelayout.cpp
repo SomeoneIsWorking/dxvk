@@ -799,9 +799,11 @@ namespace dxvk {
 
           binding.setBlockOffset(offset);
 
-          // This can be either a sampler or raw buffer address
+          // This can be a sampler, a texel buffer element offset or a raw buffer address
           if (binding.getDescriptorType() == VK_DESCRIPTOR_TYPE_SAMPLER)
             appendDescriptors(layout.samplers, binding, dstMapping);
+          else if (binding.hasFlag(DxvkDescriptorFlag::TexelOffset))
+            appendDescriptors(layout.texelOffsets, binding, dstMapping);
           else
             appendDescriptors(layout.vaBindings, binding, dstMapping);
         }

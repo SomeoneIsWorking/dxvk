@@ -281,6 +281,7 @@ namespace dxvk {
       }
 
       rewriteSamplers();
+      rewriteTexelBufferOffsets();
       rewriteConstantBuffers();
       rewriteUavCounters();
       rewritePushData();
@@ -408,6 +409,7 @@ namespace dxvk {
 
     small_vector<CbvInfo,         16u>  m_cbv;
     small_vector<PushWordTable,   16u>  m_samplers;
+    small_vector<PushWordTable,   16u>  m_texelBuffers;
     small_vector<UavCounterInfo,  64u>  m_uavCounters;
 
     std::unordered_map<ResourceKey, ResourceAlias, DxvkHash, DxvkEq> m_resources;
@@ -568,6 +570,7 @@ namespace dxvk {
       if (!std::exchange(resourceAlias.hasBinding, true))
         addBinding(binding);
 
+      addTexelBuffer(*op, binding.descriptorType);
       return ++op;
     }
 
@@ -609,6 +612,7 @@ namespace dxvk {
       if (!std::exchange(resourceAlias.hasBinding, true))
         addBinding(binding);
 
+      addTexelBuffer(*op, binding.descriptorType);
       return ++op;
     }
 
@@ -1144,6 +1148,143 @@ namespace dxvk {
 
         return uint32_t(aOp.getOperand(2u)) < uint32_t(bOp.getOperand(2u));
       });
+    }
+
+
+    void addTexelBuffer(const dxbc_spv::ir::Op& op, VkDescriptorType descriptorType) {
+      if (!m_info.options.flags.test(DxvkShaderCompileFlag::TexelBufferElementOffsets))
+        return;
+
+      if (descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER
+       || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER)
+        m_texelBuffers.emplace_back().dcl = op.getDef();
+    }
+
+
+    dxbc_spv::ir::SsaDef offsetBufferAddress(dxbc_spv::ir::SsaDef ref, dxbc_spv::ir::SsaDef address, dxbc_spv::ir::SsaDef offset) {
+      // The first address component indexes the texel buffer
+      auto type = m_builder.getOp(address).getType().getBaseType(0u);
+
+      if (!type.isVector())
+        return m_builder.addBefore(ref, dxbc_spv::ir::Op::IAdd(type, address, offset));
+
+      auto scalarType = type.getBaseType();
+      auto result = dxbc_spv::ir::Op::CompositeConstruct(type);
+
+      for (uint32_t i = 0u; i < type.getVectorSize(); i++) {
+        auto component = m_builder.addBefore(ref, dxbc_spv::ir::Op::CompositeExtract(
+          scalarType, address, m_builder.makeConstant(i)));
+
+        if (!i)
+          component = m_builder.addBefore(ref, dxbc_spv::ir::Op::IAdd(scalarType, component, offset));
+
+        result.addOperand(component);
+      }
+
+      return m_builder.addBefore(ref, result);
+    }
+
+
+    void rewriteTexelBufferAccess(dxbc_spv::ir::SsaDef use, dxbc_spv::ir::SsaDef offset) {
+      auto op = m_builder.getOp(use);
+
+      switch (op.getOpCode()) {
+        case dxbc_spv::ir::OpCode::eBufferLoad:
+        case dxbc_spv::ir::OpCode::eBufferStore:
+        case dxbc_spv::ir::OpCode::eBufferAtomic: {
+          auto address = offsetBufferAddress(use, dxbc_spv::ir::SsaDef(op.getOperand(1u)), offset);
+          m_builder.rewriteOp(use, op.setOperand(1u, address));
+        } break;
+
+        case dxbc_spv::ir::OpCode::eBufferQuerySize: {
+          // The view holds the elements before its offset as well
+          auto size = m_builder.addBefore(use, op);
+          m_builder.rewriteOp(use, dxbc_spv::ir::Op::ISub(op.getType(), size, offset));
+        } break;
+
+        default:
+          break;
+      }
+    }
+
+
+    void rewriteTexelBuffer(const PushWordTable& table, dxbc_spv::ir::SsaDef pushDataDef, uint32_t pushDataOffset) {
+      PushWordTable info = table;
+
+      small_vector<dxbc_spv::ir::SsaDef, 64u> descriptors;
+      m_builder.getUses(info.dcl, descriptors);
+
+      for (auto descriptor : descriptors) {
+        const auto& op = m_builder.getOp(descriptor);
+
+        if (op.getOpCode() != dxbc_spv::ir::OpCode::eDescriptorLoad)
+          continue;
+
+        auto offset = loadPushWord(descriptor, pushDataDef, info, m_builder.getOpForOperand(op, 1u));
+
+        small_vector<dxbc_spv::ir::SsaDef, 256u> uses;
+        m_builder.getUses(descriptor, uses);
+
+        for (auto use : uses)
+          rewriteTexelBufferAccess(use, offset);
+      }
+
+      const auto& dcl = m_builder.getOp(info.dcl);
+
+      auto type = dcl.getOpCode() == dxbc_spv::ir::OpCode::eDclUav
+        ? dxbc_spv::ir::ScalarType::eUav
+        : dxbc_spv::ir::ScalarType::eSrv;
+
+      auto regSpace = uint32_t(dcl.getOperand(1u));
+      auto regIndex = uint32_t(dcl.getOperand(2u));
+
+      for (uint32_t i = 0u; i < info.wordCount; i++) {
+        DxvkBindingInfo binding = { };
+        binding.resourceIndex = m_shader.determineResourceIndex(m_stage, type, regSpace, regIndex + i);
+        binding.descriptorType = determineDescriptorType(dcl);
+        binding.blockOffset = MaxSharedPushDataSize + pushDataOffset
+          + sizeof(uint16_t) * (info.firstWord + i);
+        binding.flags.set(DxvkDescriptorFlag::PushData, DxvkDescriptorFlag::TexelOffset);
+
+        addBinding(binding);
+      }
+    }
+
+
+    void rewriteTexelBufferOffsets() {
+      if (m_texelBuffers.empty())
+        return;
+
+      // Keep the declarations whose words fit into the stage's push data
+      uint32_t maxPushDataSize = DxvkPushDataBlock::computeBlockSizeForStage(convertShaderStage(m_stage));
+      uint32_t freeWords = (maxPushDataSize - align(m_localPushDataOffset, sizeof(uint32_t))) / sizeof(uint16_t);
+      uint32_t wordCount = 0u;
+      size_t tableCount = 0u;
+
+      while (tableCount < m_texelBuffers.size()) {
+        uint32_t count = uint32_t(m_builder.getOp(m_texelBuffers[tableCount].dcl).getOperand(3u));
+
+        if (align(wordCount + count, 2u) > freeWords)
+          break;
+
+        wordCount += count;
+        tableCount += 1u;
+      }
+
+      if (tableCount < m_texelBuffers.size()) {
+        Logger::warn(str::format("No push data for the element offsets of ",
+          m_texelBuffers.size() - tableCount, " texel buffers"));
+        m_texelBuffers.resize(tableCount);
+      }
+
+      if (m_texelBuffers.empty())
+        return;
+
+      auto pushDataDef = declarePushWords(m_texelBuffers);
+      uint32_t pushDataOffset = m_localPushDataOffset - m_builder.getOp(pushDataDef).getType().byteSize();
+
+      for (const auto& table : m_texelBuffers)
+        rewriteTexelBuffer(table, pushDataDef, pushDataOffset);
     }
 
 

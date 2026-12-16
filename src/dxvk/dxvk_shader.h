@@ -75,6 +75,9 @@ namespace dxvk {
     /// Whether an output may write more vector components than the next
     /// stage reads. If not, such inputs are widened to match the outputs.
     SupportsWiderOutputs        = 17u,
+    /// Whether texel buffer views of shader resources may start before
+    /// their offset. If so, shaders add the element offset from push data.
+    TexelBufferElementOffsets   = 18u,
   };
 
   using DxvkShaderCompileFlags = Flags<DxvkShaderCompileFlag>;

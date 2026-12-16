@@ -70,6 +70,7 @@ namespace dxvk {
       m_info.Buffer.Length = viewInfo.size;
 
       // Create underlying buffer view object
+      viewInfo.shaderOffset = true;
       m_bufferView = buffer->GetBuffer()->createView(viewInfo);
     } else {
       auto texture = GetCommonTexture(pResource);
