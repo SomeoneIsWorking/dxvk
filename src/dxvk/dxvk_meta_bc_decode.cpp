@@ -30,6 +30,139 @@ namespace dxvk {
     0u, 4u, 9u, 13u, 17u, 21u, 26u, 30u, 34u, 38u, 43u, 47u, 51u, 55u, 60u, 64u,
   };
 
+  // BC6H mode layout: base and delta bits per channel, two regions,
+  // deltas relative to the base, header bits before the indices
+  constexpr uint32_t bc6Mode(uint32_t w, uint32_t dr, uint32_t dg, uint32_t db,
+      uint32_t two, uint32_t transform, uint32_t header) {
+    return w | (dr << 5u) | (dg << 9u) | (db << 13u) | (two << 17u) | (transform << 18u) | (header << 19u);
+  }
+
+  // A run of header bits that lands in consecutive bits of one endpoint field:
+  // field 4 * channel + endpoint, or 12 for the partition
+  constexpr uint32_t bc6Run(uint32_t position, uint32_t field, uint32_t bit, uint32_t length) {
+    return position | (field << 7u) | (bit << 11u) | (length << 15u);
+  }
+
+  inline constexpr uint32_t Bc6RunsPerMode = 24u;
+
+  // Mode index by the 2- or 5-bit mode value, then each mode's layout and header
+  // runs; mode 14 stands for a reserved mode. Runs derived from bcdec's BC6H reader.
+  inline constexpr std::array<uint32_t, 32> Bc6ModeIndex = {
+    0u, 1u, 2u, 10u, 14u, 14u, 3u, 11u, 14u, 14u, 4u, 12u, 14u, 14u, 5u, 13u,
+    14u, 14u, 6u, 14u, 14u, 14u, 7u, 14u, 14u, 14u, 8u, 14u, 14u, 14u, 9u, 14u,
+  };
+
+  inline constexpr std::array<uint32_t, 15> Bc6Modes = {
+    bc6Mode(10u, 5u, 5u, 5u, 1u, 1u, 82u),
+    bc6Mode(7u, 6u, 6u, 6u, 1u, 1u, 82u),
+    bc6Mode(11u, 5u, 4u, 4u, 1u, 1u, 82u),
+    bc6Mode(11u, 4u, 5u, 4u, 1u, 1u, 82u),
+    bc6Mode(11u, 4u, 4u, 5u, 1u, 1u, 82u),
+    bc6Mode(9u, 5u, 5u, 5u, 1u, 1u, 82u),
+    bc6Mode(8u, 6u, 5u, 5u, 1u, 1u, 82u),
+    bc6Mode(8u, 5u, 6u, 5u, 1u, 1u, 82u),
+    bc6Mode(8u, 5u, 5u, 6u, 1u, 1u, 82u),
+    bc6Mode(6u, 6u, 6u, 6u, 1u, 0u, 82u),
+    bc6Mode(10u, 10u, 10u, 10u, 0u, 0u, 65u),
+    bc6Mode(11u, 9u, 9u, 9u, 0u, 1u, 65u),
+    bc6Mode(12u, 8u, 8u, 8u, 0u, 1u, 65u),
+    bc6Mode(16u, 4u, 4u, 4u, 0u, 1u, 65u),
+    bc6Mode(0u, 0u, 0u, 0u, 0u, 0u, 0u),
+  };
+
+  inline constexpr std::array<uint32_t, 360> Bc6Runs = {
+    bc6Run(2u, 6u, 4u, 1u), bc6Run(3u, 10u, 4u, 1u), bc6Run(4u, 11u, 4u, 1u), bc6Run(5u, 0u, 0u, 10u),
+    bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 5u), bc6Run(40u, 7u, 4u, 1u),
+    bc6Run(41u, 6u, 0u, 4u), bc6Run(45u, 5u, 0u, 5u), bc6Run(50u, 11u, 0u, 1u), bc6Run(51u, 7u, 0u, 4u),
+    bc6Run(55u, 9u, 0u, 5u), bc6Run(60u, 11u, 1u, 1u), bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 5u),
+    bc6Run(70u, 11u, 2u, 1u), bc6Run(71u, 3u, 0u, 5u), bc6Run(76u, 11u, 3u, 1u), bc6Run(77u, 12u, 0u, 5u),
+    0u, 0u, 0u, 0u,
+    bc6Run(2u, 6u, 5u, 1u), bc6Run(3u, 7u, 4u, 2u), bc6Run(5u, 0u, 0u, 7u), bc6Run(12u, 11u, 0u, 2u),
+    bc6Run(14u, 10u, 4u, 1u), bc6Run(15u, 4u, 0u, 7u), bc6Run(22u, 10u, 5u, 1u), bc6Run(23u, 11u, 2u, 1u),
+    bc6Run(24u, 6u, 4u, 1u), bc6Run(25u, 8u, 0u, 7u), bc6Run(32u, 11u, 3u, 1u), bc6Run(33u, 11u, 5u, 1u),
+    bc6Run(34u, 11u, 4u, 1u), bc6Run(35u, 1u, 0u, 6u), bc6Run(41u, 6u, 0u, 4u), bc6Run(45u, 5u, 0u, 6u),
+    bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 6u), bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 6u),
+    bc6Run(71u, 3u, 0u, 6u), bc6Run(77u, 12u, 0u, 5u), 0u, 0u,
+    bc6Run(5u, 0u, 0u, 10u), bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 5u),
+    bc6Run(40u, 0u, 10u, 1u), bc6Run(41u, 6u, 0u, 4u), bc6Run(45u, 5u, 0u, 4u), bc6Run(49u, 4u, 10u, 1u),
+    bc6Run(50u, 11u, 0u, 1u), bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 4u), bc6Run(59u, 8u, 10u, 1u),
+    bc6Run(60u, 11u, 1u, 1u), bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 5u), bc6Run(70u, 11u, 2u, 1u),
+    bc6Run(71u, 3u, 0u, 5u), bc6Run(76u, 11u, 3u, 1u), bc6Run(77u, 12u, 0u, 5u), 0u,
+    0u, 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 10u), bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 4u),
+    bc6Run(39u, 0u, 10u, 1u), bc6Run(40u, 7u, 4u, 1u), bc6Run(41u, 6u, 0u, 4u), bc6Run(45u, 5u, 0u, 5u),
+    bc6Run(50u, 4u, 10u, 1u), bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 4u), bc6Run(59u, 8u, 10u, 1u),
+    bc6Run(60u, 11u, 1u, 1u), bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 4u), bc6Run(69u, 11u, 0u, 1u),
+    bc6Run(70u, 11u, 2u, 1u), bc6Run(71u, 3u, 0u, 4u), bc6Run(75u, 6u, 4u, 1u), bc6Run(76u, 11u, 3u, 1u),
+    bc6Run(77u, 12u, 0u, 5u), 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 10u), bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 4u),
+    bc6Run(39u, 0u, 10u, 1u), bc6Run(40u, 10u, 4u, 1u), bc6Run(41u, 6u, 0u, 4u), bc6Run(45u, 5u, 0u, 4u),
+    bc6Run(49u, 4u, 10u, 1u), bc6Run(50u, 11u, 0u, 1u), bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 5u),
+    bc6Run(60u, 8u, 10u, 1u), bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 4u), bc6Run(69u, 11u, 1u, 2u),
+    bc6Run(71u, 3u, 0u, 4u), bc6Run(75u, 11u, 4u, 1u), bc6Run(76u, 11u, 3u, 1u), bc6Run(77u, 12u, 0u, 5u),
+    0u, 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 9u), bc6Run(14u, 10u, 4u, 1u), bc6Run(15u, 4u, 0u, 9u), bc6Run(24u, 6u, 4u, 1u),
+    bc6Run(25u, 8u, 0u, 9u), bc6Run(34u, 11u, 4u, 1u), bc6Run(35u, 1u, 0u, 5u), bc6Run(40u, 7u, 4u, 1u),
+    bc6Run(41u, 6u, 0u, 4u), bc6Run(45u, 5u, 0u, 5u), bc6Run(50u, 11u, 0u, 1u), bc6Run(51u, 7u, 0u, 4u),
+    bc6Run(55u, 9u, 0u, 5u), bc6Run(60u, 11u, 1u, 1u), bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 5u),
+    bc6Run(70u, 11u, 2u, 1u), bc6Run(71u, 3u, 0u, 5u), bc6Run(76u, 11u, 3u, 1u), bc6Run(77u, 12u, 0u, 5u),
+    0u, 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 8u), bc6Run(13u, 7u, 4u, 1u), bc6Run(14u, 10u, 4u, 1u), bc6Run(15u, 4u, 0u, 8u),
+    bc6Run(23u, 11u, 2u, 1u), bc6Run(24u, 6u, 4u, 1u), bc6Run(25u, 8u, 0u, 8u), bc6Run(33u, 11u, 3u, 2u),
+    bc6Run(35u, 1u, 0u, 6u), bc6Run(41u, 6u, 0u, 4u), bc6Run(45u, 5u, 0u, 5u), bc6Run(50u, 11u, 0u, 1u),
+    bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 5u), bc6Run(60u, 11u, 1u, 1u), bc6Run(61u, 10u, 0u, 4u),
+    bc6Run(65u, 2u, 0u, 6u), bc6Run(71u, 3u, 0u, 6u), bc6Run(77u, 12u, 0u, 5u), 0u,
+    0u, 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 8u), bc6Run(13u, 11u, 0u, 1u), bc6Run(14u, 10u, 4u, 1u), bc6Run(15u, 4u, 0u, 8u),
+    bc6Run(23u, 6u, 5u, 1u), bc6Run(24u, 6u, 4u, 1u), bc6Run(25u, 8u, 0u, 8u), bc6Run(33u, 7u, 5u, 1u),
+    bc6Run(34u, 11u, 4u, 1u), bc6Run(35u, 1u, 0u, 5u), bc6Run(40u, 7u, 4u, 1u), bc6Run(41u, 6u, 0u, 4u),
+    bc6Run(45u, 5u, 0u, 6u), bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 5u), bc6Run(60u, 11u, 1u, 1u),
+    bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 5u), bc6Run(70u, 11u, 2u, 1u), bc6Run(71u, 3u, 0u, 5u),
+    bc6Run(76u, 11u, 3u, 1u), bc6Run(77u, 12u, 0u, 5u), 0u, 0u,
+    bc6Run(5u, 0u, 0u, 8u), bc6Run(13u, 11u, 1u, 1u), bc6Run(14u, 10u, 4u, 1u), bc6Run(15u, 4u, 0u, 8u),
+    bc6Run(23u, 10u, 5u, 1u), bc6Run(24u, 6u, 4u, 1u), bc6Run(25u, 8u, 0u, 8u), bc6Run(33u, 11u, 5u, 1u),
+    bc6Run(34u, 11u, 4u, 1u), bc6Run(35u, 1u, 0u, 5u), bc6Run(40u, 7u, 4u, 1u), bc6Run(41u, 6u, 0u, 4u),
+    bc6Run(45u, 5u, 0u, 5u), bc6Run(50u, 11u, 0u, 1u), bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 6u),
+    bc6Run(61u, 10u, 0u, 4u), bc6Run(65u, 2u, 0u, 5u), bc6Run(70u, 11u, 2u, 1u), bc6Run(71u, 3u, 0u, 5u),
+    bc6Run(76u, 11u, 3u, 1u), bc6Run(77u, 12u, 0u, 5u), 0u, 0u,
+    bc6Run(5u, 0u, 0u, 6u), bc6Run(11u, 7u, 4u, 1u), bc6Run(12u, 11u, 0u, 2u), bc6Run(14u, 10u, 4u, 1u),
+    bc6Run(15u, 4u, 0u, 6u), bc6Run(21u, 6u, 5u, 1u), bc6Run(22u, 10u, 5u, 1u), bc6Run(23u, 11u, 2u, 1u),
+    bc6Run(24u, 6u, 4u, 1u), bc6Run(25u, 8u, 0u, 6u), bc6Run(31u, 7u, 5u, 1u), bc6Run(32u, 11u, 3u, 1u),
+    bc6Run(33u, 11u, 5u, 1u), bc6Run(34u, 11u, 4u, 1u), bc6Run(35u, 1u, 0u, 6u), bc6Run(41u, 6u, 0u, 4u),
+    bc6Run(45u, 5u, 0u, 6u), bc6Run(51u, 7u, 0u, 4u), bc6Run(55u, 9u, 0u, 6u), bc6Run(61u, 10u, 0u, 4u),
+    bc6Run(65u, 2u, 0u, 6u), bc6Run(71u, 3u, 0u, 6u), bc6Run(77u, 12u, 0u, 5u), 0u,
+    bc6Run(5u, 0u, 0u, 10u), bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 10u),
+    bc6Run(45u, 5u, 0u, 10u), bc6Run(55u, 9u, 0u, 10u), 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 10u), bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 9u),
+    bc6Run(44u, 0u, 10u, 1u), bc6Run(45u, 5u, 0u, 9u), bc6Run(54u, 4u, 10u, 1u), bc6Run(55u, 9u, 0u, 9u),
+    bc6Run(64u, 8u, 10u, 1u), 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 10u), bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 8u),
+    bc6Run(43u, 0u, 11u, 1u), bc6Run(44u, 0u, 10u, 1u), bc6Run(45u, 5u, 0u, 8u), bc6Run(53u, 4u, 11u, 1u),
+    bc6Run(54u, 4u, 10u, 1u), bc6Run(55u, 9u, 0u, 8u), bc6Run(63u, 8u, 11u, 1u), bc6Run(64u, 8u, 10u, 1u),
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    bc6Run(5u, 0u, 0u, 10u), bc6Run(15u, 4u, 0u, 10u), bc6Run(25u, 8u, 0u, 10u), bc6Run(35u, 1u, 0u, 4u),
+    bc6Run(39u, 0u, 15u, 1u), bc6Run(40u, 0u, 14u, 1u), bc6Run(41u, 0u, 13u, 1u), bc6Run(42u, 0u, 12u, 1u),
+    bc6Run(43u, 0u, 11u, 1u), bc6Run(44u, 0u, 10u, 1u), bc6Run(45u, 5u, 0u, 4u), bc6Run(49u, 4u, 15u, 1u),
+    bc6Run(50u, 4u, 14u, 1u), bc6Run(51u, 4u, 13u, 1u), bc6Run(52u, 4u, 12u, 1u), bc6Run(53u, 4u, 11u, 1u),
+    bc6Run(54u, 4u, 10u, 1u), bc6Run(55u, 9u, 0u, 4u), bc6Run(59u, 8u, 15u, 1u), bc6Run(60u, 8u, 14u, 1u),
+    bc6Run(61u, 8u, 13u, 1u), bc6Run(62u, 8u, 12u, 1u), bc6Run(63u, 8u, 11u, 1u), bc6Run(64u, 8u, 10u, 1u),
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u,
+  };
+
   // Subset of each texel and the anchor texels of subsets 1 and 2, per partition;
   // from bcdec by Sergii Kudlai (MIT), https://github.com/iOrange/bcdec
   inline constexpr std::array<uint32_t, 64> Bc7Partitions2 = {
@@ -132,6 +265,10 @@ namespace dxvk {
         ir::SsaDef r = decodeRed(component(block, 0u), component(block, 1u), index, isSigned);
         return m_builder.add(ir::Op::CompositeConstruct(vec4, r, f32(0.0f), f32(0.0f), f32(1.0f)));
       }
+
+      case VK_FORMAT_BC6H_UFLOAT_BLOCK:
+      case VK_FORMAT_BC6H_SFLOAT_BLOCK:
+        return decodeBc6(block, index, format == VK_FORMAT_BC6H_SFLOAT_BLOCK);
 
       case VK_FORMAT_BC7_UNORM_BLOCK:
       case VK_FORMAT_BC7_SRGB_BLOCK:
@@ -269,6 +406,145 @@ namespace dxvk {
 
     ir::SsaDef value = m_builder.add(ir::Op::ConvertItoF(ir::ScalarType::eF32, code));
     return m_builder.add(ir::Op::FMul(ir::ScalarType::eF32, value, f32(1.0f / 15.0f)));
+  }
+
+
+  ir::SsaDef DxvkBcDecoder::decodeBc6(ir::SsaDef block, ir::SsaDef index, bool isSigned) {
+    std::array<ir::SsaDef, 4u> words = { };
+
+    for (uint32_t i = 0u; i < words.size(); i++)
+      words[i] = component(block, i);
+
+    // Signed values travel in 32-bit integers with signed operations where it matters
+    auto add = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::IAdd(ir::ScalarType::eU32, a, b)); };
+    auto sub = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::ISub(ir::ScalarType::eU32, a, b)); };
+    auto mul = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::IMul(ir::ScalarType::eU32, a, b)); };
+    auto shl = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::IShl(ir::ScalarType::eU32, a, b)); };
+    auto sshr = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::SShr(ir::ScalarType::eU32, a, b)); };
+    auto band = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::IAnd(ir::ScalarType::eU32, a, b)); };
+    auto bor = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::IOr(ir::ScalarType::eU32, a, b)); };
+    auto eq = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::IEq(ir::ScalarType::eBool, a, b)); };
+    auto ult = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::ULt(ir::ScalarType::eBool, a, b)); };
+    auto slt = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::SLt(ir::ScalarType::eBool, a, b)); };
+    auto either = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::BOr(ir::ScalarType::eBool, a, b)); };
+    auto both = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::BAnd(ir::ScalarType::eBool, a, b)); };
+    auto pick = [&] (ir::SsaDef c, ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::Select(ir::ScalarType::eU32, c, a, b)); };
+    auto toU32 = [&] (ir::SsaDef c) { return pick(c, u32(1u), u32(0u)); };
+    auto bits = [&] (ir::SsaDef offset, ir::SsaDef count) { return extractBits(words.data(), words.size(), offset, count); };
+    auto extract = [&] (ir::SsaDef value, uint32_t offset, uint32_t count) {
+      return m_builder.add(ir::Op::UBitExtract(ir::ScalarType::eU32, value, u32(offset), u32(count)));
+    };
+    auto extend = [&] (ir::SsaDef value, ir::SsaDef count) {
+      return m_builder.add(ir::Op::SBitExtract(ir::ScalarType::eU32, value, u32(0u), count));
+    };
+
+    // Two mode bits, or five when the first two are 1x
+    ir::SsaDef lowBits = band(words[0u], u32(3u));
+    ir::SsaDef modeValue = pick(ult(lowBits, u32(2u)), lowBits, band(words[0u], u32(31u)));
+    ir::SsaDef mode = lookup(Bc6ModeIndex, modeValue);
+    ir::SsaDef info = lookup(Bc6Modes, mode);
+
+    ir::SsaDef baseBits = extract(info, 0u, 5u);
+    std::array<ir::SsaDef, 3u> deltaBits = { extract(info, 5u, 4u), extract(info, 9u, 4u), extract(info, 13u, 4u) };
+    ir::SsaDef twoRegions = eq(extract(info, 17u, 1u), u32(1u));
+    ir::SsaDef transform = eq(extract(info, 18u, 1u), u32(1u));
+    ir::SsaDef headerBits = extract(info, 19u, 7u);
+
+    // Gather the scattered header bits into the endpoint fields and the partition
+    std::array<ir::SsaDef, 13u> fields = { };
+    fields.fill(u32(0u));
+
+    ir::SsaDef runBase = mul(mode, u32(Bc6RunsPerMode));
+
+    for (uint32_t i = 0u; i < Bc6RunsPerMode; i++) {
+      ir::SsaDef run = lookup(Bc6Runs, add(runBase, u32(i)));
+      ir::SsaDef value = shl(bits(extract(run, 0u, 7u), extract(run, 15u, 5u)), extract(run, 11u, 4u));
+      ir::SsaDef field = extract(run, 7u, 4u);
+
+      for (uint32_t f = 0u; f < fields.size(); f++)
+        fields[f] = bor(fields[f], pick(eq(field, u32(f)), value, u32(0u)));
+    }
+
+    ir::SsaDef partition = fields[12u];
+    ir::SsaDef subset = pick(twoRegions,
+      m_builder.add(ir::Op::UBitExtract(ir::ScalarType::eU32, lookup(Bc7Partitions2, partition), index, u32(1u))),
+      u32(0u));
+    ir::SsaDef anchor = lookup(Bc7Anchors2, partition);
+
+    // Index bits follow the header; the anchor texels have one bit less
+    ir::SsaDef indexBits = pick(twoRegions, u32(3u), u32(4u));
+    ir::SsaDef firstTexel = eq(index, u32(0u));
+    ir::SsaDef anchorsBefore = add(toU32(ult(u32(0u), index)), toU32(both(twoRegions, ult(anchor, index))));
+    ir::SsaDef isAnchor = either(firstTexel, both(twoRegions, eq(index, anchor)));
+    ir::SsaDef code = bits(sub(add(headerBits, mul(index, indexBits)), anchorsBefore), sub(indexBits, toU32(isAnchor)));
+    ir::SsaDef weight = lookup(Bc7Weights, add(sub(shl(u32(1u), indexBits), u32(4u)), code));
+
+    ir::SsaDef subsetTwo = eq(subset, u32(1u));
+    ir::SsaDef baseMask = sub(shl(u32(1u), baseBits), u32(1u));
+    ir::SsaDef extendDeltas = isSigned ? m_builder.makeConstant(true) : transform;
+
+    auto unquantize = [&] (ir::SsaDef value) {
+      if (!isSigned) {
+        ir::SsaDef scaled = m_builder.add(ir::Op::UShr(ir::ScalarType::eU32,
+          add(shl(value, u32(16u)), u32(0x8000u)), baseBits));
+        scaled = pick(eq(value, baseMask), u32(0xffffu), scaled);
+        scaled = pick(eq(value, u32(0u)), u32(0u), scaled);
+        return pick(ult(u32(14u), baseBits), value, scaled);
+      }
+
+      ir::SsaDef negative = slt(value, u32(0u));
+      ir::SsaDef magnitude = m_builder.add(ir::Op::IAbs(ir::ScalarType::eU32, value));
+      ir::SsaDef topBits = sub(baseBits, u32(1u));
+      ir::SsaDef scaled = sshr(add(shl(magnitude, u32(15u)), u32(0x4000u)), topBits);
+      scaled = pick(ult(magnitude, sub(shl(u32(1u), topBits), u32(1u))), scaled, u32(0x7fffu));
+      scaled = pick(eq(magnitude, u32(0u)), u32(0u), scaled);
+      scaled = pick(negative, m_builder.add(ir::Op::INeg(ir::ScalarType::eU32, scaled)), scaled);
+      return pick(ult(u32(15u), baseBits), value, scaled);
+    };
+
+    std::array<ir::SsaDef, 3u> channels = { };
+
+    for (uint32_t c = 0u; c < 3u; c++) {
+      ir::SsaDef base = fields[4u * c];
+      base = isSigned ? extend(base, baseBits) : base;
+
+      // Endpoints other than the base are deltas from it in transformed modes
+      auto resolve = [&] (ir::SsaDef value) {
+        value = pick(extendDeltas, extend(value, deltaBits[c]), value);
+        ir::SsaDef sum = band(add(value, base), baseMask);
+        sum = isSigned ? extend(sum, baseBits) : sum;
+        return pick(transform, sum, value);
+      };
+
+      ir::SsaDef e0 = pick(subsetTwo, resolve(fields[4u * c + 2u]), base);
+      ir::SsaDef e1 = resolve(pick(subsetTwo, fields[4u * c + 3u], fields[4u * c + 1u]));
+
+      ir::SsaDef value = sshr(add(add(mul(unquantize(e0), sub(u32(64u), weight)),
+        mul(unquantize(e1), weight)), u32(32u)), u32(6u));
+
+      // Scale to the half-float range, then reinterpret as a half float
+      ir::SsaDef half;
+
+      if (isSigned) {
+        ir::SsaDef negative = slt(value, u32(0u));
+        ir::SsaDef magnitude = sshr(mul(m_builder.add(ir::Op::IAbs(ir::ScalarType::eU32, value)), u32(31u)), u32(5u));
+        half = bor(magnitude, pick(both(negative, ult(u32(0u), magnitude)), u32(0x8000u), u32(0u)));
+      } else {
+        half = m_builder.add(ir::Op::UShr(ir::ScalarType::eU32, mul(value, u32(31u)), u32(6u)));
+      }
+
+      ir::SsaDef pair = m_builder.add(ir::Op::ConvertPackedF16toF32(ir::BasicType(ir::ScalarType::eF32, 2u), half));
+      channels[c] = m_helper.emitExtractVector(m_builder, pair, 0u, 1u);
+    }
+
+    // Reserved modes decode to zero
+    ir::SsaDef reserved = eq(mode, u32(14u));
+    ir::BasicType vec4(ir::ScalarType::eF32, 4u);
+
+    for (auto& channel : channels)
+      channel = m_builder.add(ir::Op::Select(ir::ScalarType::eF32, reserved, f32(0.0f), channel));
+
+    return m_builder.add(ir::Op::CompositeConstruct(vec4, channels[0u], channels[1u], channels[2u], f32(1.0f)));
   }
 
 
