@@ -56,6 +56,16 @@ namespace dxvk {
     DxvkLegacyDescriptor legacyDescriptor(
       const DxvkShaderDescriptor&       binding);
 
+    /**
+     * \brief Descriptor for an unbound float sampled image
+     *
+     * \param [in] viewType Image view type
+     * \returns \c nullptr where the device has null descriptors,
+     *    otherwise a view of a zeroed image of that type
+     */
+    const DxvkDescriptor* sampledImageDescriptor(
+            VkImageViewType           viewType);
+
   private:
 
     /// Sampled types: float, unsigned and signed integer
@@ -72,6 +82,8 @@ namespace dxvk {
     bool                    m_hasNullDescriptor;
     std::atomic<bool>       m_viewsCreated = { false };
     std::array<ImageViews, SampledTypeCount> m_views;
+
+    void ensureViews();
 
     void createViews();
 

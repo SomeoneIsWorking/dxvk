@@ -309,17 +309,20 @@ namespace dxvk {
     auto& gammaDescriptor = descriptors[1u];
     gammaDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
 
-    if (m_gammaView)
-      gammaDescriptor.descriptor = m_gammaView->getDescriptor();
+    gammaDescriptor.descriptor = m_gammaView
+      ? m_gammaView->getDescriptor()
+      : m_device->getUnboundResources().sampledImageDescriptor(VK_IMAGE_VIEW_TYPE_1D);
 
     auto& hudDescriptor = descriptors[2u];
     hudDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
 
-    if (m_hudSrv)
-      hudDescriptor.descriptor = m_hudSrv->getDescriptor();
+    hudDescriptor.descriptor = m_hudSrv
+      ? m_hudSrv->getDescriptor()
+      : m_device->getUnboundResources().sampledImageDescriptor(VK_IMAGE_VIEW_TYPE_2D);
 
     auto& cursorDescriptor = descriptors[3u];
     cursorDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    cursorDescriptor.descriptor = m_device->getUnboundResources().sampledImageDescriptor(VK_IMAGE_VIEW_TYPE_2D);
 
     uint32_t cursorSampler = m_samplerCursorNearest->getDescriptor().samplerIndex;
 

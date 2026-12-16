@@ -64,17 +64,7 @@ namespace dxvk {
     if (m_hasNullDescriptor)
       return result;
 
-    if (unlikely(!m_viewsCreated.load())) {
-      // Texel buffer views use the dummy buffer
-      bufferInfo();
-
-      std::lock_guard lock(m_mutex);
-
-      if (!m_viewsCreated.load()) {
-        createViews();
-        m_viewsCreated.store(true);
-      }
-    }
+    ensureViews();
 
     const auto& views = m_views[getSampledTypeIndex(binding)];
     auto viewType = binding.getViewType();
@@ -107,6 +97,34 @@ namespace dxvk {
     }
 
     return result;
+  }
+
+
+  const DxvkDescriptor* DxvkUnboundResources::sampledImageDescriptor(
+          VkImageViewType           viewType) {
+    if (m_hasNullDescriptor)
+      return nullptr;
+
+    ensureViews();
+
+    const auto& view = m_views[0u].sampled[viewType];
+    return view->getDescriptor(viewType);
+  }
+
+
+  void DxvkUnboundResources::ensureViews() {
+    if (likely(m_viewsCreated.load()))
+      return;
+
+    // Texel buffer views use the dummy buffer
+    bufferInfo();
+
+    std::lock_guard lock(m_mutex);
+
+    if (!m_viewsCreated.load()) {
+      createViews();
+      m_viewsCreated.store(true);
+    }
   }
 
 
