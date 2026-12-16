@@ -334,11 +334,12 @@ namespace dxvk {
       dxbc_spv::ir::SsaDef cbv = { };
     };
 
-    struct SamplerInfo {
-      dxbc_spv::ir::SsaDef sampler = { };
+    /* A declaration with one 16-bit push data word per array element */
+    struct PushWordTable {
+      dxbc_spv::ir::SsaDef dcl = { };
       dxbc_spv::ir::SsaDef indexFn = { };
-      uint32_t samplerIndex = 0u;
-      uint32_t samplerCount = 0u;
+      uint32_t firstWord = 0u;
+      uint32_t wordCount = 0u;
     };
 
     struct UavCounterInfo {
@@ -406,7 +407,7 @@ namespace dxvk {
     uint32_t                      m_sharedPushDataOffset = 0u;
 
     small_vector<CbvInfo,         16u>  m_cbv;
-    small_vector<SamplerInfo,     16u>  m_samplers;
+    small_vector<PushWordTable,   16u>  m_samplers;
     small_vector<UavCounterInfo,  64u>  m_uavCounters;
 
     std::unordered_map<ResourceKey, ResourceAlias, DxvkHash, DxvkEq> m_resources;
@@ -506,7 +507,7 @@ namespace dxvk {
     dxbc_spv::ir::Builder::iterator handleSampler(dxbc_spv::ir::Builder::iterator op) {
       // Emit global sampler heap later, we can't do much here yet
       auto& e = m_samplers.emplace_back();
-      e.sampler = op->getDef();
+      e.dcl = op->getDef();
       return ++op;
     }
 
@@ -844,20 +845,20 @@ namespace dxvk {
     }
 
 
-    dxbc_spv::ir::SsaDef declareSamplerPushData() {
+    dxbc_spv::ir::SsaDef declarePushWords(small_vector<PushWordTable, 16u>& tables) {
       dxbc_spv::ir::Type pushDataType = { };
 
       // Align to dword boundary, we need it for push data processing
       m_localPushDataOffset = align(m_localPushDataOffset, sizeof(uint32_t));
 
-      // Compute index offsets for each sampler
+      // Compute word offsets for each declaration
       uint32_t wordCount = 0u;
 
-      for (auto& e : m_samplers) {
-        e.samplerIndex = wordCount;
-        e.samplerCount = uint32_t(m_builder.getOp(e.sampler).getOperand(3u));
+      for (auto& e : tables) {
+        e.firstWord = wordCount;
+        e.wordCount = uint32_t(m_builder.getOp(e.dcl).getOperand(3u));
 
-        wordCount += e.samplerCount;
+        wordCount += e.wordCount;
       }
 
       // Mark corresponding dwords as resources
@@ -879,12 +880,11 @@ namespace dxvk {
 
       m_localPushDataOffset += pushDataType.byteSize();
 
-      // Add debug names for sampler indices
-      for (const auto& e : m_samplers)
-        addDebugMemberName(def, e.samplerIndex, getDebugName(e.sampler));
+      for (const auto& e : tables)
+        addDebugMemberName(def, e.firstWord, getDebugName(e.dcl));
 
       if (wordCount & 1u)
-        addDebugMemberName(def, wordCount, "sPad");
+        addDebugMemberName(def, wordCount, "pad");
 
       return def;
     }
@@ -1022,47 +1022,47 @@ namespace dxvk {
     }
 
 
-    dxbc_spv::ir::SsaDef loadConstantSamplerIndex(dxbc_spv::ir::SsaDef ref, dxbc_spv::ir::SsaDef pushDataDef, const SamplerInfo& info, uint32_t index) {
-      uint32_t wordIndex = info.samplerIndex + index;
+    dxbc_spv::ir::SsaDef loadConstantPushWord(dxbc_spv::ir::SsaDef ref, dxbc_spv::ir::SsaDef pushDataDef, const PushWordTable& info, uint32_t index) {
+      uint32_t wordIndex = info.firstWord + index;
 
       dxbc_spv::ir::SsaDef memberIndex = { };
 
       if (m_builder.getOp(pushDataDef).getType().isStructType())
         memberIndex = m_builder.makeConstant(wordIndex);
 
-      dxbc_spv::ir::SsaDef samplerIndex = m_builder.addBefore(ref,
+      dxbc_spv::ir::SsaDef word = m_builder.addBefore(ref,
         dxbc_spv::ir::Op::PushDataLoad(dxbc_spv::ir::ScalarType::eU16, pushDataDef, memberIndex));
-      samplerIndex = m_builder.addBefore(ref, dxbc_spv::ir::Op::ConvertItoI(
-        dxbc_spv::ir::ScalarType::eU32, samplerIndex));
-      return samplerIndex;
+      word = m_builder.addBefore(ref, dxbc_spv::ir::Op::ConvertItoI(
+        dxbc_spv::ir::ScalarType::eU32, word));
+      return word;
     }
 
 
-    dxbc_spv::ir::SsaDef buildSamplerIndexFn(const SamplerInfo& info, dxbc_spv::ir::SsaDef pushDataDef) {
+    dxbc_spv::ir::SsaDef buildPushWordFn(const PushWordTable& info, dxbc_spv::ir::SsaDef pushDataDef) {
       /* Declare function parameter and function */
       auto indexParam = m_builder.add(dxbc_spv::ir::Op::DclParam(dxbc_spv::ir::ScalarType::eU32));
       m_builder.add(dxbc_spv::ir::Op::DebugName(indexParam, "index"));
 
       auto fn = m_builder.addBefore(m_builder.getCode().first->getDef(),
         dxbc_spv::ir::Op::Function(dxbc_spv::ir::ScalarType::eU32).addParam(indexParam));
-      m_builder.add(dxbc_spv::ir::Op::DebugName(fn, (getDebugName(info.sampler) + "_load").c_str()));
+      m_builder.add(dxbc_spv::ir::Op::DebugName(fn, (getDebugName(info.dcl) + "_load").c_str()));
 
       auto fnEnd = m_builder.addAfter(fn, dxbc_spv::ir::Op::FunctionEnd());
       m_builder.addBefore(fnEnd, dxbc_spv::ir::Op::Label());
 
-      /* Load each sampler index and pick the correct one for the requested index */
+      /* Load each word and pick the correct one for the requested index */
       auto index = m_builder.addBefore(fnEnd, dxbc_spv::ir::Op::ParamLoad(
         dxbc_spv::ir::ScalarType::eU32, fn, indexParam));
       auto result = m_builder.makeConstant(0u);
 
-      for (uint32_t i = 0u; i < info.samplerCount; i++) {
-        auto sampler = loadConstantSamplerIndex(fnEnd, pushDataDef, info, i);
+      for (uint32_t i = 0u; i < info.wordCount; i++) {
+        auto word = loadConstantPushWord(fnEnd, pushDataDef, info, i);
 
         auto cond = m_builder.addBefore(fnEnd, dxbc_spv::ir::Op::IEq(
           dxbc_spv::ir::ScalarType::eBool, index, m_builder.makeConstant(i)));
 
         result = m_builder.addBefore(fnEnd, dxbc_spv::ir::Op::Select(
-          dxbc_spv::ir::ScalarType::eU32, cond, sampler, result));
+          dxbc_spv::ir::ScalarType::eU32, cond, word, result));
       }
 
       m_builder.addBefore(fnEnd, dxbc_spv::ir::Op::Return(dxbc_spv::ir::ScalarType::eU32, result));
@@ -1070,12 +1070,12 @@ namespace dxvk {
     }
 
 
-    dxbc_spv::ir::SsaDef loadSamplerIndex(dxbc_spv::ir::SsaDef ref, dxbc_spv::ir::SsaDef pushDataDef, SamplerInfo& info, const dxbc_spv::ir::Op& index) {
+    dxbc_spv::ir::SsaDef loadPushWord(dxbc_spv::ir::SsaDef ref, dxbc_spv::ir::SsaDef pushDataDef, PushWordTable& info, const dxbc_spv::ir::Op& index) {
       if (index.isConstant())
-        return loadConstantSamplerIndex(ref, pushDataDef, info, uint32_t(index.getOperand(0u)));
+        return loadConstantPushWord(ref, pushDataDef, info, uint32_t(index.getOperand(0u)));
 
       if (!info.indexFn)
-        info.indexFn = buildSamplerIndexFn(info, pushDataDef);
+        info.indexFn = buildPushWordFn(info, pushDataDef);
 
       return m_builder.addBefore(ref, dxbc_spv::ir::Op::FunctionCall(
         dxbc_spv::ir::ScalarType::eU32, info.indexFn).addParam(index.getDef()));
@@ -1087,10 +1087,10 @@ namespace dxvk {
       m_builder.getUses(sampler->getDef(), uses);
 
       // Find sampler entry
-      SamplerInfo info = { };
+      PushWordTable info = { };
 
       for (const auto& e : m_samplers) {
-        if (e.sampler == sampler->getDef()) {
+        if (e.dcl == sampler->getDef()) {
           info = e;
           break;
         }
@@ -1102,7 +1102,7 @@ namespace dxvk {
         const auto& op = m_builder.getOp(uses[i]);
 
         if (op.getOpCode() == dxbc_spv::ir::OpCode::eDescriptorLoad) {
-          dxbc_spv::ir::SsaDef samplerIndex = loadSamplerIndex(op.getDef(),
+          dxbc_spv::ir::SsaDef samplerIndex = loadPushWord(op.getDef(),
             pushDataDef, info, m_builder.getOpForOperand(op, 1u));
 
           m_builder.rewriteOp(op.getDef(), dxbc_spv::ir::Op::DescriptorLoad(
@@ -1120,13 +1120,13 @@ namespace dxvk {
       auto regSpace = uint32_t(sampler->getOperand(1u));
       auto regIndex = uint32_t(sampler->getOperand(2u));
 
-      for (uint32_t i = 0u; i < info.samplerCount; i++) {
+      for (uint32_t i = 0u; i < info.wordCount; i++) {
         DxvkBindingInfo binding = { };
         binding.resourceIndex = m_shader.determineResourceIndex(m_stage,
           dxbc_spv::ir::ScalarType::eSampler, regSpace, regIndex + i);
         binding.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
         binding.blockOffset = MaxSharedPushDataSize + localPushDataOffset
-          + sizeof(uint16_t) * (info.samplerIndex + i);
+          + sizeof(uint16_t) * (info.firstWord + i);
         binding.flags.set(DxvkDescriptorFlag::PushData);
 
         addBinding(binding);
@@ -1138,9 +1138,9 @@ namespace dxvk {
 
     void sortSamplers() {
       // Sort samplers by binding index for consistency
-      std::sort(m_samplers.begin(), m_samplers.end(), [&] (const SamplerInfo& a, const SamplerInfo& b) {
-        const auto& aOp = m_builder.getOp(a.sampler);
-        const auto& bOp = m_builder.getOp(b.sampler);
+      std::sort(m_samplers.begin(), m_samplers.end(), [&] (const PushWordTable& a, const PushWordTable& b) {
+        const auto& aOp = m_builder.getOp(a.dcl);
+        const auto& bOp = m_builder.getOp(b.dcl);
 
         return uint32_t(aOp.getOperand(2u)) < uint32_t(bOp.getOperand(2u));
       });
@@ -1153,7 +1153,7 @@ namespace dxvk {
 
       sortSamplers();
 
-      auto samplerIndices = declareSamplerPushData();
+      auto samplerIndices = declarePushWords(m_samplers);
       auto samplerHeap = declareSamplerHeap();
 
       auto iter = m_builder.begin();
