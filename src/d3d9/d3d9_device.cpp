@@ -650,9 +650,11 @@ namespace dxvk {
     desc.IsAttachmentOnly   = FALSE;
     // Docs: "Textures placed in the D3DPOOL_DEFAULT pool cannot be locked
     // unless they are dynamic textures or they are private, FOURCC, driver formats."
+    // A DirectDraw surface is lockable wherever it lives.
     desc.IsLockable         = Pool != D3DPOOL_DEFAULT
                             || (Usage & D3DUSAGE_DYNAMIC)
-                            || IsVendorFormat(EnumerateFormat(Format));
+                            || IsVendorFormat(EnumerateFormat(Format))
+                            || m_d3dCompatibility.test(D3DCompatibility::DDraw);
 
     HRESULT hr = D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_TEXTURE, &desc);
     if (FAILED(hr))

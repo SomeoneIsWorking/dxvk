@@ -1,0 +1,14 @@
+LIBRARY DDRAW.DLL
+EXPORTS
+  DirectDrawCreate
+  DirectDrawCreateClipper
+  DirectDrawCreateEx
+  DirectDrawEnumerateA
+  DirectDrawEnumerateExA
+  DirectDrawEnumerateExW
+  DirectDrawEnumerateW
+  DllCanUnloadNow PRIVATE
+  DllGetClassObject PRIVATE
+  DllRegisterServer PRIVATE
+  DllUnregisterServer PRIVATE
+  GetSurfaceFromDC

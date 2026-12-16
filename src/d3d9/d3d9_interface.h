@@ -159,6 +159,9 @@ namespace dxvk {
         case D3DCompatibility::D3D8:
           Logger::info("The D3D9 interface is now operating in D3D8 compatibility mode.");
           break;
+        case D3DCompatibility::DDraw:
+          Logger::info("The D3D9 interface is now operating in DirectDraw compatibility mode.");
+          break;
         default:
           break;
       }

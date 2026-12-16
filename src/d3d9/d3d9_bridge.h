@@ -6,11 +6,13 @@
 
 enum class DxvkD3DCompatibility : uint8_t {
   D3D9Ex,
-  D3D8
+  D3D8,
+  // DirectDraw 7 and Direct3D 7, whose surfaces are all lockable
+  DDraw
 };
 
 /**
- * The D3D9 bridge allows D3D8 to access DXVK internals.
+ * The D3D9 bridge allows D3D8 and DirectDraw to access DXVK internals.
  * For Vulkan interop without needing DXVK internals, see d3d9_interop.h.
  *
  * NOTE: You must include "d3d9_include.h" or "d3d8_include.h" before this header.
