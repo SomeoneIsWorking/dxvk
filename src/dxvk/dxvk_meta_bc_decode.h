@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <unordered_map>
+
 #include "dxvk_shader_builtin.h"
 
 namespace dxvk {
@@ -31,13 +34,22 @@ namespace dxvk {
     ir::Builder&        m_builder;
     DxvkBuiltInShader&  m_helper;
 
+    std::unordered_map<const void*, ir::SsaDef> m_tables;
+
     ir::SsaDef decodeColor(ir::SsaDef lo, ir::SsaDef hi, ir::SsaDef index, bool allowTransparent, ir::SsaDef* alpha);
 
     ir::SsaDef decodeRed(ir::SsaDef lo, ir::SsaDef hi, ir::SsaDef index, bool isSigned);
 
     ir::SsaDef decodeExplicitAlpha(ir::SsaDef lo, ir::SsaDef hi, ir::SsaDef index);
 
+    ir::SsaDef decodeBc7(ir::SsaDef block, ir::SsaDef index);
+
     ir::SsaDef extractBits64(ir::SsaDef lo, ir::SsaDef hi, ir::SsaDef offset, uint32_t count);
+
+    ir::SsaDef extractBits(const ir::SsaDef* words, uint32_t wordCount, ir::SsaDef offset, ir::SsaDef count);
+
+    template<size_t N>
+    ir::SsaDef lookup(const std::array<uint32_t, N>& table, ir::SsaDef index);
 
     ir::SsaDef unpackUnorm(ir::SsaDef value, uint32_t offset, uint32_t count);
 
