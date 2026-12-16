@@ -54,10 +54,26 @@ namespace dxvk {
       return Stage == D3D9ShaderType::VertexShader ? m_vs : m_fs;
     }
 
+    const D3D9InputSignature& GetVsInputSignature() const {
+      return m_vsIsgn;
+    }
+
+    bool HasTweenInputs() const {
+      return m_vsIsgn.size() == FFVertexInputCount;
+    }
+
+    /// The vertex shader's inputs; its two tweening inputs come last
+    static constexpr uint32_t FFVertexInputCount = 18u;
+
+    static bool SupportsTweening(const VkPhysicalDeviceLimits& Limits) {
+      return Limits.maxVertexInputAttributes >= FFVertexInputCount;
+    }
+
   private:
 
     Rc<DxvkShader> m_vs;
     Rc<DxvkShader> m_fs;
+    D3D9InputSignature m_vsIsgn;
 
     static Rc<DxvkShader> buildVs();
     static Rc<DxvkShader> buildFs(D3D9DeviceEx* pDevice);
@@ -70,12 +86,5 @@ namespace dxvk {
     }
 
   };
-
-
-  inline const D3D9InputSignature& GetFixedFunctionIsgn() {
-    extern D3D9InputSignature g_ffIsgn;
-
-    return g_ffIsgn;
-  }
 
 }

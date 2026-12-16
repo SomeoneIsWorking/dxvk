@@ -1626,6 +1626,8 @@ namespace dxvk {
     D3D9VBSlotTracking              m_vbSlotTracking;
 
     bool                            m_isSWVP;
+    // A null stream keeps pipelines with absent inputs linkable from libraries
+    const bool                      m_nullStreamForAbsentInputs;
     bool                            m_ffZTest          = false;
 
     // the enablement of below features is tracked independently

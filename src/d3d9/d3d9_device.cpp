@@ -54,6 +54,8 @@ namespace dxvk {
     , m_stagingBufferFence ( new sync::Fence() )
     , m_multithread        ( BehaviorFlags & D3DCREATE_MULTITHREADED )
     , m_isSWVP             ( (BehaviorFlags & D3DCREATE_SOFTWARE_VERTEXPROCESSING) != 0 )
+    , m_nullStreamForAbsentInputs ( dxvkDevice->canUseGraphicsPipelineLibrary()
+        && dxvkDevice->properties().core.properties.limits.maxVertexInputBindings > caps::MaxStreams )
     , m_csThread           ( dxvkDevice, dxvkDevice->createContext() )
     , m_csChunk            ( AllocCsChunk() )
     , m_submissionFence    ( new sync::Fence() )
@@ -7647,14 +7649,15 @@ namespace dxvk {
 
       const auto& inputSignature = UseProgrammableVS()
         ? GetCommonShader(m_state.vertexShader)->GetInputSignature()
-        : GetFixedFunctionIsgn();
+        : m_ffModules.GetVsInputSignature();
 
       auto elementCount = vertexElements.size();
       auto elementBlock = EmitCsCmd<D3DVERTEXELEMENT9>(D3D9CmdType::None, elementCount, [
         &cIaState         = m_iaState,
         cInputSignature   = inputSignature,
         cStreamsInstanced = m_vbSlotTracking.instanced,
-        cStreamFreq       = streamFreq
+        cStreamFreq       = streamFreq,
+        cNullStream       = m_nullStreamForAbsentInputs
       ] (DxvkContext* ctx, const D3DVERTEXELEMENT9* elements, uint32_t elementCount) {
         uint32_t attrCount = cInputSignature.size();
 
@@ -7682,6 +7685,7 @@ namespace dxvk {
         std::array<uint16_t,        caps::MaxStreams + 1u> vertexSizes = {};
 
         uint32_t bindMask = 0;
+        uint32_t layoutAttrCount = 0;
 
         for (uint32_t i = 0; i < attrCount; i++) {
           DxvkVertexAttribute attrib = {};
@@ -7692,13 +7696,16 @@ namespace dxvk {
             attrib.binding = uint32_t(element.Stream);
             attrib.format = DecodeDecltype(D3DDECLTYPE(element.Type));
             attrib.offset = element.Offset;
-          } else {
+          } else if (cNullStream) {
             attrib.binding = NullStreamIdx;
             attrib.format = VK_FORMAT_R32G32B32A32_SFLOAT;
             attrib.offset = 0;
+          } else {
+            // The pipeline compile reads an input without an attribute as zero
+            continue;
           }
 
-          attrList[i] = DxvkVertexInput(attrib);
+          attrList[layoutAttrCount++] = DxvkVertexInput(attrib);
 
           vertexSizes[attrib.binding] = std::max(vertexSizes[attrib.binding],
             uint16_t(attrib.offset + lookupFormatInfo(attrib.format)->elementSize));
@@ -7736,7 +7743,7 @@ namespace dxvk {
         }
 
         ctx->setInputLayout(
-          attrCount, attrList.data(),
+          layoutAttrCount, attrList.data(),
           bindCount, bindList.data());
 
         // Write feedback. This is only used on the CS thread.
@@ -8106,8 +8113,11 @@ namespace dxvk {
     bool indexedVertexBlend = hasBlendIndices && m_state.renderStates[D3DRS_INDEXEDVERTEXBLENDENABLE];
     D3D9FF_VertexBlendMode vertexBlendMode = D3D9FF_VertexBlendMode_Disabled;
 
-    if (m_state.renderStates[D3DRS_VERTEXBLEND] != D3DVBF_DISABLE && !hasPositionT) {
-      vertexBlendMode = m_state.renderStates[D3DRS_VERTEXBLEND] == D3DVBF_TWEENING
+    bool tweening = m_state.renderStates[D3DRS_VERTEXBLEND] == D3DVBF_TWEENING;
+
+    if (m_state.renderStates[D3DRS_VERTEXBLEND] != D3DVBF_DISABLE && !hasPositionT
+     && (!tweening || m_ffModules.HasTweenInputs())) {
+      vertexBlendMode = tweening
         ? D3D9FF_VertexBlendMode_Tween
         : D3D9FF_VertexBlendMode_Normal;
 

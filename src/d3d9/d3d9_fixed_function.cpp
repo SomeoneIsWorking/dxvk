@@ -18,9 +18,35 @@
 
 namespace dxvk {
 
+  static D3D9InputSignature CreateFixedFunctionIsgn(bool TweenInputs) {
+    D3D9InputSignature ffIsgn;
+
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::ePosition, 0u });
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eNormal, 0u });
+    for (uint32_t i = 0u; i < 8u; i++)
+      ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eTexCoord, i });
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eColor, 0u });
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eColor, 1u });
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eFog, 0u });
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::ePointSize, 0u });
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eBlendWeight, 0u });
+    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eBlendIndices, 0u });
+
+    // Left out, the pipeline compile reads the shader's tweening inputs as zero
+    if (TweenInputs) {
+      ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::ePosition, 1u });
+      ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eNormal, 1u });
+    }
+
+    return ffIsgn;
+  }
+
+
   D3D9FFShaderModuleSet::D3D9FFShaderModuleSet(D3D9DeviceEx* pDevice)
     : m_vs(buildVs())
-    , m_fs(buildFs(pDevice)) {}
+    , m_fs(buildFs(pDevice))
+    , m_vsIsgn(CreateFixedFunctionIsgn(SupportsTweening(
+        pDevice->GetDXVKDevice()->properties().core.properties.limits))) {}
 
 
   Rc<DxvkShader> D3D9FFShaderModuleSet::buildVs() {
@@ -122,28 +148,5 @@ namespace dxvk {
       ? new DxvkSpirvShader(info, d3d9_fixed_function_frag_sample)
       : new DxvkSpirvShader(info, d3d9_fixed_function_frag);
   }
-
-
-  static inline D3D9InputSignature CreateFixedFunctionIsgn() {
-    D3D9InputSignature ffIsgn;
-
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::ePosition, 0u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eNormal, 0u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::ePosition, 1u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eNormal, 1u });
-    for (uint32_t i = 0u; i < 8u; i++)
-      ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eTexCoord, i });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eColor, 0u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eColor, 1u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eFog, 0u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::ePointSize, 0u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eBlendWeight, 0u });
-    ffIsgn.add(dxbc_spv::sm3::Semantic { dxbc_spv::sm3::SemanticUsage::eBlendIndices, 0u });
-
-    return ffIsgn;
-  }
-
-
-  D3D9InputSignature g_ffIsgn = CreateFixedFunctionIsgn();
 
 }

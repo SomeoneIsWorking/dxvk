@@ -3,24 +3,26 @@
 #extension GL_EXT_scalar_block_layout : require
 #extension GL_EXT_spirv_intrinsics : require
 
+// The locations need to match CreateFixedFunctionIsgn in d3d9_fixed_function.cpp;
+// the tweening inputs come last, as devices with 16 attributes go without them
 layout(location = 0) in vec4 in_Position0;
 layout(location = 1) in vec4 in_Normal0;
-layout(location = 2) in vec4 in_Position1;
-layout(location = 3) in vec4 in_Normal1;
-layout(location = 4) in vec4 in_Texcoord0;
-layout(location = 5) in vec4 in_Texcoord1;
-layout(location = 6) in vec4 in_Texcoord2;
-layout(location = 7) in vec4 in_Texcoord3;
-layout(location = 8) in vec4 in_Texcoord4;
-layout(location = 9) in vec4 in_Texcoord5;
-layout(location = 10) in vec4 in_Texcoord6;
-layout(location = 11) in vec4 in_Texcoord7;
-layout(location = 12) in vec4 in_Color0;
-layout(location = 13) in vec4 in_Color1;
-layout(location = 14) in float in_Fog;
-layout(location = 15) in float in_PointSize;
-layout(location = 16) in vec4 in_BlendWeight;
-layout(location = 17) in vec4 in_BlendIndices;
+layout(location = 2) in vec4 in_Texcoord0;
+layout(location = 3) in vec4 in_Texcoord1;
+layout(location = 4) in vec4 in_Texcoord2;
+layout(location = 5) in vec4 in_Texcoord3;
+layout(location = 6) in vec4 in_Texcoord4;
+layout(location = 7) in vec4 in_Texcoord5;
+layout(location = 8) in vec4 in_Texcoord6;
+layout(location = 9) in vec4 in_Texcoord7;
+layout(location = 10) in vec4 in_Color0;
+layout(location = 11) in vec4 in_Color1;
+layout(location = 12) in float in_Fog;
+layout(location = 13) in float in_PointSize;
+layout(location = 14) in vec4 in_BlendWeight;
+layout(location = 15) in vec4 in_BlendIndices;
+layout(location = 16) in vec4 in_Position1;
+layout(location = 17) in vec4 in_Normal1;
 
 invariant gl_Position;
 

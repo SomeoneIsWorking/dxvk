@@ -3,6 +3,7 @@
 #include "d3d9_interface.h"
 #include "d3d9_monitor.h"
 #include "d3d9_caps.h"
+#include "d3d9_fixed_function.h"
 #include "d3d9_util.h"
 
 #include "../util/util_bit.h"
@@ -657,9 +658,11 @@ namespace dxvk {
                                      | D3DVTXPCAPS_DIRECTIONALLIGHTS
                                      | D3DVTXPCAPS_POSITIONALLIGHTS
                                      | D3DVTXPCAPS_LOCALVIEWER
-                                     | D3DVTXPCAPS_TWEENING
                                      | D3DVTXPCAPS_TEXGEN_SPHEREMAP
                                   /* | D3DVTXPCAPS_NO_TEXGEN_NONLOCALVIEWER*/;
+
+    if (D3D9FFShaderModuleSet::SupportsTweening(limits))
+      pCaps->VertexProcessingCaps   |= D3DVTXPCAPS_TWEENING;
     // Max Active Lights
     pCaps->MaxActiveLights           = caps::MaxEnabledLights;
     // Max User Clip Planes
