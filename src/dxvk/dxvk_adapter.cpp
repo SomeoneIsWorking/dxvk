@@ -161,6 +161,11 @@ namespace dxvk {
       return result;
     }
 
+    // These formats only exist with maintenance5
+    if ((format == VK_FORMAT_A8_UNORM_KHR || format == VK_FORMAT_A1B5G5R5_UNORM_PACK16_KHR)
+     && !m_capabilities.getFeatures().khrMaintenance5.maintenance5)
+      return DxvkFormatFeatures();
+
     auto vk = m_instance->vki();
 
     VkFormatProperties3 properties3 = { VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_3 };
