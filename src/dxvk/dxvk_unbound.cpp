@@ -244,6 +244,8 @@ namespace dxvk {
     key.mipCount = 1u;
     key.layerIndex = 0u;
     key.layerCount = layers;
+    // The images are never transitioned out of the layout they were created in
+    key.layout = image->info().layout;
 
     return image->createView(key);
   }
