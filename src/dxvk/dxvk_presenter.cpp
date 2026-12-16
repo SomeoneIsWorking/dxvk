@@ -182,6 +182,7 @@ namespace dxvk {
 
     // Return relevant Vulkan objects for the acquired image
     sync = m_semaphores.at(m_frameIndex);
+    sync.present = getPresentSemaphore();
     image = m_images.at(m_imageIndex);
 
     m_presentPending = true;
@@ -195,6 +196,7 @@ namespace dxvk {
           uint32_t                rectCount,
     const VkRectLayerKHR*         rects) {
     PresenterSync& currSync = m_semaphores.at(m_frameIndex);
+    VkSemaphore presentSemaphore = getPresentSemaphore();
 
     VkPresentIdKHR presentId = { VK_STRUCTURE_TYPE_PRESENT_ID_KHR };
     presentId.swapchainCount = 1;
@@ -266,7 +268,7 @@ namespace dxvk {
 
     VkPresentInfoKHR info = { VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };
     info.waitSemaphoreCount = 1;
-    info.pWaitSemaphores    = &currSync.present;
+    info.pWaitSemaphores    = &presentSemaphore;
     info.swapchainCount     = 1;
     info.pSwapchains        = &m_swapchain;
     info.pImageIndices      = &m_imageIndex;
@@ -1970,6 +1972,13 @@ namespace dxvk {
       now = Sleep::sleepUntil(now, next);
 
     m_lastUnpresented = now;
+  }
+
+
+  VkSemaphore Presenter::getPresentSemaphore() const {
+    // Without present fences, an image's semaphore is free again once the image is re-acquired
+    uint32_t index = m_hasSwapchainMaintenance1 ? m_frameIndex : m_imageIndex;
+    return m_semaphores.at(index).present;
   }
 
 

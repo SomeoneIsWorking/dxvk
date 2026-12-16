@@ -525,6 +525,8 @@ namespace dxvk {
 
     void paceWithoutSwapchain();
 
+    VkSemaphore getPresentSemaphore() const;
+
     VkResult createLatencySemaphore();
 
     VkResult getCalibratedTimestamps(
