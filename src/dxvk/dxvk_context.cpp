@@ -318,7 +318,7 @@ namespace dxvk {
     // Prepare shader arguments
     DxvkMetaClear::Args pushArgs = { };
     pushArgs.clearValue = value;
-    pushArgs.offset = VkOffset3D {  int32_t(offset), 0, 0 };
+    pushArgs.offset = VkOffset3D {  int32_t(offset + m_device->getTexelBufferElementOffset(bufferView->info())), 0, 0 };
     pushArgs.extent = VkExtent3D { uint32_t(length), 1, 1 };
 
     VkExtent3D workgroups = util::computeBlockCount(
@@ -7622,6 +7622,23 @@ namespace dxvk {
         }
 
         std::memcpy(&m_state.pc.resourceData[binding.getBlockOffset()], &va, sizeof(va));
+      }
+
+      range = layout->getTexelOffsets(pipelineLayoutType);
+
+      if (range.bindingCount)
+        m_flags.set(DxvkContextFlag::DirtyPushData);
+
+      for (uint32_t i = 0u; i < range.bindingCount; i++) {
+        const auto& binding = range.bindings[i];
+        const auto& res = m_resources[binding.getResourceIndex()];
+
+        uint16_t elementOffset = 0u;
+
+        if (res.bufferView)
+          elementOffset = uint16_t(m_device->getTexelBufferElementOffset(res.bufferView->info()));
+
+        std::memcpy(&m_state.pc.resourceData[binding.getBlockOffset()], &elementOffset, sizeof(elementOffset));
       }
     }
 

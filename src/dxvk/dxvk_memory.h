@@ -343,6 +343,9 @@ namespace dxvk {
     VkDeviceSize offset = 0u;
     /// Buffer view size, in bytes
     VkDeviceSize size = 0u;
+    /// Shaders add the view's element offset, so the view may start
+    /// at an aligned offset below this one (see DxvkDevice)
+    bool shaderOffset = false;
 
     size_t hash() const {
       DxvkHashState hash;
@@ -350,14 +353,16 @@ namespace dxvk {
       hash.add(uint32_t(usage));
       hash.add(offset);
       hash.add(size);
+      hash.add(uint32_t(shaderOffset));
       return hash;
     }
 
     bool eq(const DxvkBufferViewKey& other) const {
-      return format == other.format
-          && usage  == other.usage
-          && offset == other.offset
-          && size   == other.size;
+      return format       == other.format
+          && usage        == other.usage
+          && offset       == other.offset
+          && size         == other.size
+          && shaderOffset == other.shaderOffset;
     }
   };
 

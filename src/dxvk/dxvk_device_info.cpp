@@ -455,6 +455,15 @@ namespace dxvk {
 
     m_properties.driverVersion = decodeDriverVersion(
       m_properties.vk12.driverID, m_properties.core.properties.driverVersion);
+
+    VkDeviceSize alignment = instance.options().bufferOffsetAlignment;
+    auto& limits = m_properties.core.properties.limits;
+
+    if (alignment) {
+      Logger::info(str::format("Reporting buffer offset alignment ", alignment));
+      limits.minTexelBufferOffsetAlignment = std::max(limits.minTexelBufferOffsetAlignment, alignment);
+      limits.minStorageBufferOffsetAlignment = std::max(limits.minStorageBufferOffsetAlignment, alignment);
+    }
   }
 
 

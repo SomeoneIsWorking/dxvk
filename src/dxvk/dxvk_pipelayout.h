@@ -210,6 +210,8 @@ namespace dxvk {
     SampledUint     = 3u,
     /** Shader reads the resource as signed integers */
     SampledSint     = 4u,
+    /** Push data holds the texel buffer view's element offset */
+    TexelOffset     = 5u,
   };
 
   using DxvkDescriptorFlags = Flags<DxvkDescriptorFlag>;
@@ -1996,6 +1998,16 @@ namespace dxvk {
     }
 
     /**
+     * \brief Queries all texel buffer element offset bindings
+     *
+     * \param [in] type Pipeline layout type
+     * \returns List of texel buffer views whose element offset is push data
+     */
+    DxvkPipelineBindingRange getTexelOffsets(DxvkPipelineLayoutType type) const {
+      return makeBindingRange(m_layouts[uint32_t(type)].texelOffsets);
+    }
+
+    /**
      * \brief Queries all read-only resources for a given stage
      *
      * Subset of \c getResourcesInSet that only includes bindings that are
@@ -2063,6 +2075,7 @@ namespace dxvk {
 
       BindingList                       samplers = { };
       BindingList                       vaBindings = { };
+      BindingList                       texelOffsets = { };
       DxvkShaderBindingMap              bindingMap = { };
 
       const DxvkPipelineLayout*         layout = nullptr;
