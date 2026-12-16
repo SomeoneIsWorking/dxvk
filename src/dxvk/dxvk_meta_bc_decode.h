@@ -42,6 +42,8 @@ namespace dxvk {
 
     ir::SsaDef decodeExplicitAlpha(ir::SsaDef lo, ir::SsaDef hi, ir::SsaDef index);
 
+    ir::SsaDef decodeBc6(ir::SsaDef block, ir::SsaDef index, bool isSigned);
+
     ir::SsaDef decodeBc7(ir::SsaDef block, ir::SsaDef index);
 
     ir::SsaDef extractBits64(ir::SsaDef lo, ir::SsaDef hi, ir::SsaDef offset, uint32_t count);
