@@ -215,6 +215,17 @@ namespace dxvk {
             VkFormat                  format) const;
 
     /**
+     * \brief Queries the format that stands in for one the device
+     *    samples without its driver reporting it
+     *
+     * \param [in] format Requested image format
+     * \returns A reported format of the same block size and use, or
+     *    \c VK_FORMAT_UNDEFINED if the driver's report holds.
+     */
+    VkFormat getUnreportedFormatPeer(
+            VkFormat                  format) const;
+
+    /**
      * \brief Retrieves queue family indices
      * \returns Indices for all queue families
      */

@@ -149,14 +149,40 @@ namespace dxvk {
 
 
   VkFormat DxvkAdapter::getDecodedImageFormat(VkFormat format) const {
-    if (m_capabilities.getFeatures().core.features.textureCompressionBC)
+    if (m_capabilities.getFeatures().core.features.textureCompressionBC || getUnreportedFormatPeer(format))
       return VK_FORMAT_UNDEFINED;
 
     return getBcDecodedFormat(format);
   }
 
 
+  VkFormat DxvkAdapter::getUnreportedFormatPeer(VkFormat format) const {
+    const auto& properties = m_capabilities.getProperties().core.properties;
+
+    // The Maleoon 910 samples BC1 to BC3 as they are, though its driver reports
+    // no BC support at all. BC4 and up do read back garbage.
+    if (m_capabilities.getFeatures().core.features.textureCompressionBC
+     || std::strcmp(properties.deviceName, "Maleoon 910"))
+      return VK_FORMAT_UNDEFINED;
+
+    switch (format) {
+      case VK_FORMAT_BC1_RGB_UNORM_BLOCK:   return VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK;
+      case VK_FORMAT_BC1_RGB_SRGB_BLOCK:    return VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK;
+      case VK_FORMAT_BC1_RGBA_UNORM_BLOCK:  return VK_FORMAT_ETC2_R8G8B8A1_UNORM_BLOCK;
+      case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:   return VK_FORMAT_ETC2_R8G8B8A1_SRGB_BLOCK;
+      case VK_FORMAT_BC2_UNORM_BLOCK:
+      case VK_FORMAT_BC3_UNORM_BLOCK:       return VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK;
+      case VK_FORMAT_BC2_SRGB_BLOCK:
+      case VK_FORMAT_BC3_SRGB_BLOCK:        return VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK;
+      default:                              return VK_FORMAT_UNDEFINED;
+    }
+  }
+
+
   DxvkFormatFeatures DxvkAdapter::getFormatFeatures(VkFormat format) const {
+    if (VkFormat peer = getUnreportedFormatPeer(format))
+      return getFormatFeatures(peer);
+
     VkFormat decoded = getDecodedImageFormat(format);
 
     if (decoded) {
@@ -206,7 +232,9 @@ namespace dxvk {
     info.usage  = query.usage;
     info.flags  = query.flags;
 
-    if (VkFormat decoded = getDecodedImageFormat(query.format)) {
+    if (VkFormat peer = getUnreportedFormatPeer(query.format)) {
+      info.format = peer;
+    } else if (VkFormat decoded = getDecodedImageFormat(query.format)) {
       // Decoding renders into the image
       info.format = decoded;
       info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
