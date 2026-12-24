@@ -361,8 +361,10 @@ namespace dxvk {
       // If there is a list of compatible formats, the view format must be
       // included in that list. For planar formats, the list is laid out in
       // such a way that the n-th format is supported for the n-th plane. 
+      VkFormat imageViewFormat = m_image->getViewFormat(viewFormat.Format);
+
       for (size_t i = Plane; i < imageInfo.viewFormatCount; i += planeCount) {
-        if (imageInfo.viewFormats[i] == viewFormat.Format) {
+        if (imageInfo.viewFormats[i] == imageViewFormat) {
           return true;
         }
       }
