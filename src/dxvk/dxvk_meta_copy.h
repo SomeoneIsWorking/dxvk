@@ -129,6 +129,7 @@ namespace dxvk {
       VkExtent3D dstExtent = { };
       uint32_t   layerIndex = 0u;
       uint32_t   stencilBit = 0u;
+      uint32_t   bufferOffset = 0u;
     };
 
     /** Look-up key for copy pipelines */

@@ -3849,6 +3849,7 @@ namespace dxvk {
     bufferViewInfo.format = sanitizeTexelBufferFormat(bufferFormat);
     bufferViewInfo.usage = VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT;
     bufferViewInfo.offset = bufferOffset;
+    bufferViewInfo.shaderOffset = true;
     bufferViewInfo.size = slicePitch * imageExtent.depth * imageSubresource.layerCount;
 
     Rc<DxvkBufferView> bufferView = buffer->createView(bufferViewInfo);
@@ -3952,6 +3953,7 @@ namespace dxvk {
     pushArgs.srcExtent.width = rowPitch / formatInfo->elementSize;
     pushArgs.srcExtent.height = slicePitch / rowPitch;
     pushArgs.dstExtent = imageExtent;
+    pushArgs.bufferOffset = m_device->getTexelBufferElementOffset(bufferViewInfo);
 
     // Need to pass the unmodified view type here to handle 3D properly
     VkImageAspectFlags dstAspects = imageView->info().aspects;

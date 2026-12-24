@@ -21,6 +21,7 @@ namespace dxvk {
     ir::SsaDef dstExtent  = { };
     ir::SsaDef layerIndex = { };
     ir::SsaDef stencilBit = { };
+    ir::SsaDef bufferOffset = { };
   };
 
 
@@ -66,6 +67,7 @@ namespace dxvk {
     result.dstExtent  = helper.declarePushData(builder, coordType3D, offsetof(DxvkMetaBufferToImageCopy::Args, dstExtent), "dst_extent");
     result.layerIndex = helper.declarePushData(builder, ir::ScalarType::eU32, offsetof(DxvkMetaBufferToImageCopy::Args, layerIndex), "layer_index");
     result.stencilBit = helper.declarePushData(builder, ir::ScalarType::eU32, offsetof(DxvkMetaBufferToImageCopy::Args, stencilBit), "stencil_bit");
+    result.bufferOffset = helper.declarePushData(builder, ir::ScalarType::eU32, offsetof(DxvkMetaBufferToImageCopy::Args, bufferOffset), "buffer_offset");
     return result;
   }
 
@@ -524,6 +526,7 @@ namespace dxvk {
 
     ir::SsaDef flatIndex = flattenBufferImageCoord(
       builder, helper, coord, layer, pushArgs.srcExtent);
+    flatIndex = builder.add(ir::Op::IAdd(ir::ScalarType::eU32, flatIndex, pushArgs.bufferOffset));
 
     // Load source texel and do some format-specific processing.
     ir::BasicType valueType(helper.determineSampledType(key.bufferFormat, VK_IMAGE_ASPECT_COLOR_BIT), 4u);
