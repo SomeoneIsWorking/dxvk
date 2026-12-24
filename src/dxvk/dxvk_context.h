@@ -1430,6 +1430,15 @@ namespace dxvk {
             VkDeviceSize          bufferSliceAlignment,
             VkFormat              bufferFormat);
 
+    void copyImageToEncodedImage(
+      const Rc<DxvkImage>&        dstImage,
+            VkImageSubresourceLayers dstSubresource,
+            VkOffset3D            dstOffset,
+      const Rc<DxvkImage>&        srcImage,
+            VkImageSubresourceLayers srcSubresource,
+            VkOffset3D            srcOffset,
+            VkExtent3D            srcExtent);
+
     void copyBufferToImageAstc(
       const Rc<DxvkImage>&        image,
       const VkImageSubresourceLayers& imageSubresource,

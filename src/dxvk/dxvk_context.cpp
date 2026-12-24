@@ -547,6 +547,21 @@ namespace dxvk {
      || this->copyImageInline(*dstImage, dstSubresource, dstOffset, *srcImage, srcSubresource, srcOffset, extent))
       return;
 
+    if (dstImage->info().dataFormat || srcImage->info().dataFormat) {
+      if (!srcImage->info().dataFormat) {
+        this->copyImageToEncodedImage(
+          dstImage, dstSubresource, dstOffset,
+          srcImage, srcSubresource, srcOffset,
+          extent);
+        return;
+      }
+
+      if (!dstImage->info().dataFormat || needsAstcEncode(*dstImage) != needsAstcEncode(*srcImage)) {
+        Logger::err(str::format("DxvkContext: Cannot copy decoded ", srcImage->info().dataFormat, " image to ", dstImage->dataFormat(), " image"));
+        return;
+      }
+    }
+
     bool useFb = !formatsAreImageCopyCompatible(dstImage->info().format, srcImage->info().format);
 
     if (m_device->perfHints().preferFbDepthStencilCopy) {
@@ -4006,6 +4021,42 @@ namespace dxvk {
 
     if (unlikely(m_features.test(DxvkContextFeature::DebugUtils)))
       m_cmd->cmdEndDebugUtilsLabel(DxvkCmdBuffer::ExecBuffer);
+  }
+
+
+  void DxvkContext::copyImageToEncodedImage(
+    const Rc<DxvkImage>&        dstImage,
+          VkImageSubresourceLayers dstSubresource,
+          VkOffset3D            dstOffset,
+    const Rc<DxvkImage>&        srcImage,
+          VkImageSubresourceLayers srcSubresource,
+          VkOffset3D            srcOffset,
+          VkExtent3D            srcExtent) {
+    auto srcFormatInfo = srcImage->formatInfo();
+    auto dstFormatInfo = lookupFormatInfo(dstImage->info().dataFormat);
+
+    // Each source texel or block is one BC block
+    VkExtent3D blockCount = util::computeBlockCount(srcExtent, srcFormatInfo->blockSize);
+
+    DxvkBufferCreateInfo bufferInfo = { };
+    bufferInfo.size = util::flattenImageExtent(blockCount)
+      * srcSubresource.layerCount * srcFormatInfo->elementSize;
+    bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT
+                     | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT;
+    bufferInfo.stages = VK_PIPELINE_STAGE_TRANSFER_BIT
+                      | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT
+                      | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+    bufferInfo.access = VK_ACCESS_TRANSFER_WRITE_BIT
+                      | VK_ACCESS_SHADER_READ_BIT;
+    bufferInfo.debugName = "Temp block buffer";
+
+    Rc<DxvkBuffer> buffer = m_device->createBuffer(bufferInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+
+    this->copyImageToBuffer(buffer, 0u, 0u, 0u, VK_FORMAT_UNDEFINED,
+      srcImage, srcSubresource, srcOffset, srcExtent);
+    this->copyBufferToImage(dstImage, dstSubresource, dstOffset,
+      util::computeBlockExtent(blockCount, dstFormatInfo->blockSize),
+      buffer, 0u, 0u, 0u, VK_FORMAT_UNDEFINED);
   }
 
 
