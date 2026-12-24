@@ -273,6 +273,20 @@ namespace dxvk {
   }
 
 
+  ir::SsaDef DxvkBuiltInShader::declareSharedArray(
+          ir::Builder&          builder,
+          ir::BasicType         type,
+          uint32_t              count,
+    const char*                 name) {
+    auto entry = findEntryPoint(builder);
+    dxbc_spv_assert(entry);
+
+    auto array = builder.add(ir::Op::DclLds(ir::Type(type).addArrayDimension(count), entry));
+    builder.add(ir::Op::DebugName(array, name));
+    return array;
+  }
+
+
   ir::SsaDef DxvkBuiltInShader::declarePushData(
           ir::Builder&          builder,
           ir::BasicType         type,
@@ -375,6 +389,13 @@ namespace dxvk {
   }
 
 
+  void DxvkBuiltInShader::emitWorkgroupBarrier(
+          ir::Builder&          builder) {
+    builder.add(ir::Op::Barrier(ir::Scope::eWorkgroup,
+      ir::Scope::eWorkgroup, ir::MemoryType::eLds));
+  }
+
+
   ir::SsaDef DxvkBuiltInShader::emitBoundCheck(
           ir::Builder&          builder,
           ir::SsaDef            coord,
@@ -427,6 +448,59 @@ namespace dxvk {
 
     builder.setCursor(condBlock);
     return mergeBlock;
+  }
+
+
+  std::vector<ir::SsaDef> DxvkBuiltInShader::emitLoop(
+          ir::Builder&          builder,
+          ir::SsaDef            count,
+    const std::vector<ir::SsaDef>& values,
+    const std::function<void (ir::SsaDef, std::vector<ir::SsaDef>&)>& body) {
+    ir::SsaDef headerBlock = builder.add(ir::Op::Label());
+    ir::SsaDef enterBranch = builder.addBefore(headerBlock, ir::Op::Branch(headerBlock));
+    ir::SsaDef prevBlock = ir::findContainingBlock(builder, enterBranch);
+
+    // The operands for further iterations are not known yet
+    ir::SsaDef index = builder.add(ir::Op::Phi(ir::ScalarType::eU32));
+    std::vector<ir::SsaDef> phis = { };
+
+    for (ir::SsaDef value : values)
+      phis.push_back(builder.add(ir::Op::Phi(builder.getOp(value).getType())));
+
+    // The header is not part of the body since
+    // that may start with a construct of its own
+    ir::SsaDef bodyBranch = builder.add(ir::Op::Branch(ir::SsaDef()));
+    ir::SsaDef bodyBlock = builder.add(ir::Op::Label());
+    builder.rewriteOp(bodyBranch, ir::Op::Branch(bodyBlock));
+
+    std::vector<ir::SsaDef> results = phis;
+    body(index, results);
+
+    ir::SsaDef continueBranch = builder.add(ir::Op::Branch(ir::SsaDef()));
+    ir::SsaDef continueBlock = builder.add(ir::Op::Label());
+    builder.rewriteOp(continueBranch, ir::Op::Branch(continueBlock));
+
+    ir::SsaDef nextIndex = builder.add(ir::Op::IAdd(ir::ScalarType::eU32, index, builder.makeConstant(1u)));
+    ir::SsaDef repeat = builder.add(ir::Op::ULt(ir::ScalarType::eBool, nextIndex, count));
+    ir::SsaDef repeatBranch = builder.add(ir::Op::BranchConditional(repeat, headerBlock, ir::SsaDef()));
+    ir::SsaDef mergeBlock = builder.add(ir::Op::Label());
+
+    builder.rewriteOp(repeatBranch, ir::Op::BranchConditional(repeat, headerBlock, mergeBlock));
+    builder.rewriteOp(headerBlock, ir::Op::LabelLoop(mergeBlock, continueBlock));
+
+    ir::Op indexPhi = ir::Op::Phi(ir::ScalarType::eU32);
+    indexPhi.addPhi(prevBlock, builder.makeConstant(0u));
+    indexPhi.addPhi(continueBlock, nextIndex);
+    builder.rewriteOp(index, std::move(indexPhi));
+
+    for (size_t i = 0u; i < phis.size(); i++) {
+      ir::Op phi = ir::Op::Phi(builder.getOp(phis[i]).getType());
+      phi.addPhi(prevBlock, values[i]);
+      phi.addPhi(continueBlock, results[i]);
+      builder.rewriteOp(phis[i], std::move(phi));
+    }
+
+    return results;
   }
 
 

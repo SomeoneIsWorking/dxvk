@@ -148,9 +148,19 @@ namespace dxvk {
   }
 
 
-  VkFormat DxvkAdapter::getDecodedImageFormat(VkFormat format) const {
-    if (m_capabilities.getFeatures().core.features.textureCompressionBC || getUnreportedFormatPeer(format))
+  VkFormat DxvkAdapter::getDecodedImageFormat(VkFormat format, VkImageType type) const {
+    const auto& features = m_capabilities.getFeatures().core.features;
+
+    if (features.textureCompressionBC || getUnreportedFormatPeer(format))
       return VK_FORMAT_UNDEFINED;
+
+    // Devices need not support 3D images with ASTC formats
+    if (features.textureCompressionASTC_LDR && type == VK_IMAGE_TYPE_2D) {
+      VkFormat astc = getBcAstcFormat(format);
+
+      if (astc)
+        return astc;
+    }
 
     return getBcDecodedFormat(format);
   }
@@ -183,7 +193,7 @@ namespace dxvk {
     if (VkFormat peer = getUnreportedFormatPeer(format))
       return getFormatFeatures(peer);
 
-    VkFormat decoded = getDecodedImageFormat(format);
+    VkFormat decoded = getDecodedImageFormat(format, VK_IMAGE_TYPE_2D);
 
     if (decoded) {
       // Decoded images are sampled and copied, never rendered to or stored
@@ -234,10 +244,13 @@ namespace dxvk {
 
     if (VkFormat peer = getUnreportedFormatPeer(query.format)) {
       info.format = peer;
-    } else if (VkFormat decoded = getDecodedImageFormat(query.format)) {
-      // Decoding renders into the image
+    } else if (VkFormat decoded = getDecodedImageFormat(query.format, query.type)) {
       info.format = decoded;
-      info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+
+      // Decoding renders into the image
+      if (!lookupFormatInfo(decoded)->flags.test(DxvkFormatFlag::BlockCompressed))
+        info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+
       info.flags &= ~(VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT);
     }
 

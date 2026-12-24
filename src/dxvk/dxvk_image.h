@@ -68,7 +68,7 @@ namespace dxvk {
     VkBool32 transient = VK_FALSE;
 
     // Format of the data uploaded to the image if it differs
-    // from the image format, a BC format the device decodes
+    // from the image format, a BC format that uploads decode
     VkFormat dataFormat = VK_FORMAT_UNDEFINED;
 
     // Image view formats that can
@@ -602,6 +602,16 @@ namespace dxvk {
       return subresource.aspectMask == this->formatInfo()->aspectMask
           && extent == this->mipLevelExtent(subresource.mipLevel);
     }
+
+    /**
+     * \brief Queries the format of views
+     *
+     * Differs from the given format if that is a BC
+     * format, but the image holds decoded data.
+     * \param [in] format Requested view format
+     * \returns Format that views are created with
+     */
+    VkFormat getViewFormat(VkFormat format) const;
 
     /**
      * \brief Checks view format compatibility

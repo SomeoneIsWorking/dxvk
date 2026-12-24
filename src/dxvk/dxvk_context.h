@@ -1327,6 +1327,7 @@ namespace dxvk {
 
     Rc<DxvkCommandList>     m_cmd;
     Rc<DxvkBuffer>          m_zeroBuffer;
+    Rc<DxvkBuffer>          m_astcZeroBuffer;
     Rc<DxvkBuffer>          m_specBuffer;
 
     Rc<DxvkBuffer>          m_scratchBuffer;
@@ -1419,6 +1420,17 @@ namespace dxvk {
             VkDeviceSize          bufferSliceAlignment);
 
     void copyBufferToImageFb(
+      const Rc<DxvkImage>&        image,
+      const VkImageSubresourceLayers& imageSubresource,
+            VkOffset3D            imageOffset,
+            VkExtent3D            imageExtent,
+      const Rc<DxvkBuffer>&       buffer,
+            VkDeviceSize          bufferOffset,
+            VkDeviceSize          bufferRowAlignment,
+            VkDeviceSize          bufferSliceAlignment,
+            VkFormat              bufferFormat);
+
+    void copyBufferToImageAstc(
       const Rc<DxvkImage>&        image,
       const VkImageSubresourceLayers& imageSubresource,
             VkOffset3D            imageOffset,
@@ -1596,6 +1608,13 @@ namespace dxvk {
             VkResolveModeFlagBits     stencilMode);
 
     void uploadImageFb(
+      const Rc<DxvkImage>&            image,
+      const Rc<DxvkBuffer>&           source,
+            VkDeviceSize              sourceOffset,
+            VkDeviceSize              subresourceAlignment,
+            VkFormat                  format);
+
+    void uploadImageAstc(
       const Rc<DxvkImage>&            image,
       const Rc<DxvkBuffer>&           source,
             VkDeviceSize              sourceOffset,
@@ -1868,6 +1887,9 @@ namespace dxvk {
       const DxvkComputePipelineShaders&   shaders);
     
     Rc<DxvkBuffer> createZeroBuffer(
+            VkDeviceSize              size);
+
+    Rc<DxvkBuffer> createAstcZeroBuffer(
             VkDeviceSize              size);
 
     DxvkResourceBufferInfo allocateSpecDataBuffer(
@@ -2272,6 +2294,9 @@ namespace dxvk {
     static VkStencilOpState convertStencilOp(
       const DxvkStencilOp&            op,
             bool                      writable);
+
+    static bool needsAstcEncode(
+      const DxvkImage&                image);
 
     static bool formatsAreBufferCopyCompatible(
             VkFormat                  imageFormat,

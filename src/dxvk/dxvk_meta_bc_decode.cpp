@@ -289,6 +289,30 @@ namespace dxvk {
   }
 
 
+  DxvkBcBlockLayout DxvkBcDecoder::getBc7Layout(ir::SsaDef block) {
+    std::array<ir::SsaDef, 4u> words = { };
+
+    for (uint32_t i = 0u; i < words.size(); i++)
+      words[i] = component(block, i);
+
+    Bc7Header header = parseBc7Header(words);
+
+    ir::SsaDef subsets = m_builder.add(ir::Op::UBitExtract(ir::ScalarType::eU32, header.info, u32(0u), u32(2u)));
+
+    DxvkBcBlockLayout result = { };
+    result.hasPartition = m_builder.add(ir::Op::IEq(ir::ScalarType::eBool, subsets, u32(2u)));
+    result.partition = header.partition;
+    result.plane = m_builder.add(ir::Op::IAnd(ir::ScalarType::eU32,
+      m_builder.add(ir::Op::ISub(ir::ScalarType::eU32, header.rotation, u32(1u))), u32(3u)));
+    return result;
+  }
+
+
+  uint32_t DxvkBcDecoder::getPartitionMask(uint32_t partition) {
+    return Bc7Partitions2.at(partition);
+  }
+
+
   ir::SsaDef DxvkBcDecoder::decodeColor(ir::SsaDef lo, ir::SsaDef hi, ir::SsaDef index, bool allowTransparent, ir::SsaDef* alpha) {
     // Two RGB565 endpoints and two index bits per texel
     ir::BasicType vec3(ir::ScalarType::eF32, 3u);
@@ -548,6 +572,29 @@ namespace dxvk {
   }
 
 
+  DxvkBcDecoder::Bc7Header DxvkBcDecoder::parseBc7Header(const std::array<ir::SsaDef, 4u>& words) {
+    auto add = [&] (ir::SsaDef a, ir::SsaDef b) { return m_builder.add(ir::Op::IAdd(ir::ScalarType::eU32, a, b)); };
+
+    Bc7Header result = { };
+
+    // The mode is the number of zero bits before the first set bit
+    result.mode = m_builder.add(ir::Op::IFindLsb(ir::ScalarType::eU32,
+      m_builder.add(ir::Op::IOr(ir::ScalarType::eU32,
+        m_builder.add(ir::Op::IAnd(ir::ScalarType::eU32, words[0u], u32(0xffu))), u32(0x100u)))));
+    result.info = lookup(Bc7Modes, result.mode);
+
+    ir::SsaDef partitionBits = m_builder.add(ir::Op::UBitExtract(ir::ScalarType::eU32, result.info, u32(2u), u32(3u)));
+    ir::SsaDef rotationBits = m_builder.add(ir::Op::UBitExtract(ir::ScalarType::eU32, result.info, u32(5u), u32(2u)));
+
+    result.offset = add(result.mode, u32(1u));
+    result.partition = extractBits(words.data(), words.size(), result.offset, partitionBits);
+    result.offset = add(result.offset, partitionBits);
+    result.rotation = extractBits(words.data(), words.size(), result.offset, rotationBits);
+    result.offset = add(result.offset, rotationBits);
+    return result;
+  }
+
+
   ir::SsaDef DxvkBcDecoder::decodeBc7(ir::SsaDef block, ir::SsaDef index) {
     std::array<ir::SsaDef, 4u> words = { };
 
@@ -565,20 +612,14 @@ namespace dxvk {
     auto toU32 = [&] (ir::SsaDef c) { return pick(c, u32(1u), u32(0u)); };
     auto bits = [&] (ir::SsaDef offset, ir::SsaDef count) { return extractBits(words.data(), words.size(), offset, count); };
 
-    // The mode is the number of zero bits before the first set bit
-    ir::SsaDef mode = m_builder.add(ir::Op::IFindLsb(ir::ScalarType::eU32,
-      m_builder.add(ir::Op::IOr(ir::ScalarType::eU32,
-        m_builder.add(ir::Op::IAnd(ir::ScalarType::eU32, words[0u], u32(0xffu))), u32(0x100u)))));
-
-    ir::SsaDef info = lookup(Bc7Modes, mode);
+    Bc7Header header = parseBc7Header(words);
+    ir::SsaDef mode = header.mode;
 
     auto field = [&] (uint32_t offset, uint32_t count) {
-      return m_builder.add(ir::Op::UBitExtract(ir::ScalarType::eU32, info, u32(offset), u32(count)));
+      return m_builder.add(ir::Op::UBitExtract(ir::ScalarType::eU32, header.info, u32(offset), u32(count)));
     };
 
     ir::SsaDef ns = field(0u, 2u);
-    ir::SsaDef pb = field(2u, 3u);
-    ir::SsaDef rb = field(5u, 2u);
     ir::SsaDef isb = field(7u, 1u);
     ir::SsaDef cb = field(8u, 4u);
     ir::SsaDef ab = field(12u, 4u);
@@ -587,14 +628,11 @@ namespace dxvk {
     ir::SsaDef ib = field(18u, 3u);
     ir::SsaDef ib2 = field(21u, 2u);
 
-    ir::SsaDef pos = add(mode, u32(1u));
-    ir::SsaDef partition = bits(pos, pb);
-    pos = add(pos, pb);
-    ir::SsaDef rotation = bits(pos, rb);
-    pos = add(pos, rb);
-    ir::SsaDef indexSelect = bits(pos, isb);
+    ir::SsaDef partition = header.partition;
+    ir::SsaDef rotation = header.rotation;
+    ir::SsaDef indexSelect = bits(header.offset, isb);
 
-    ir::SsaDef colorBase = add(pos, isb);
+    ir::SsaDef colorBase = add(header.offset, isb);
     ir::SsaDef endpointCount = mul(ns, u32(2u));
     ir::SsaDef alphaBase = add(colorBase, mul(mul(endpointCount, cb), u32(3u)));
     ir::SsaDef pBase = add(alphaBase, mul(endpointCount, ab));

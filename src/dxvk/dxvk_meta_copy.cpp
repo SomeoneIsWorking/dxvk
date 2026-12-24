@@ -1,4 +1,5 @@
 #include "dxvk_device.h"
+#include "dxvk_meta_astc_encode.h"
 #include "dxvk_meta_bc_decode.h"
 #include "dxvk_meta_copy.h"
 #include "dxvk_shader_builtin.h"
@@ -197,6 +198,7 @@ namespace dxvk {
     for (const auto& p : m_imageBufferCopyPipelines)
       vk->vkDestroyPipeline(vk->device(), p.second.pipeline, nullptr);
 
+    vk->vkDestroyPipeline(vk->device(), m_bcToAstcCopyPipeline.pipeline, nullptr);
     vk->vkDestroyPipeline(vk->device(), m_packedImageBufferCopyPipeline.pipeline, nullptr);
   }
 
@@ -260,6 +262,16 @@ namespace dxvk {
       m_packedImageBufferCopyPipeline = createPackedImageBufferCopyPipeline(key);
 
     return m_packedImageBufferCopyPipeline;
+  }
+
+
+  DxvkMetaBcToAstcCopy DxvkMetaCopyObjects::getBcToAstcCopyPipeline() {
+    std::lock_guard<dxvk::mutex> lock(m_mutex);
+
+    if (!m_bcToAstcCopyPipeline.pipeline)
+      m_bcToAstcCopyPipeline = createBcToAstcCopyPipeline();
+
+    return m_bcToAstcCopyPipeline;
   }
 
 
@@ -921,6 +933,70 @@ namespace dxvk {
   }
 
 
+  std::vector<uint32_t> DxvkMetaCopyObjects::createCsCopyBcToAstc(
+    const DxvkPipelineLayout*           layout) {
+    dxbc_spv::ir::Builder builder;
+
+    DxvkBuiltInShader helper(m_device, layout, "meta_cs_copy_bc7_to_astc");
+    DxvkBuiltInComputeShader compute = helper.buildComputeShader(builder, { DxvkAstcEncoder::InvocationCount, 1u, 1u });
+
+    ir::SsaDef uav = helper.declareTexelBufferUav(builder, 0u, "dst_buf", VK_FORMAT_R32G32B32A32_UINT);
+    ir::SsaDef srv = helper.declareTexelBufferSrv(builder, 1u, "src_buf", VK_FORMAT_R32G32B32A32_UINT);
+
+    ir::BasicType coordType2D(ir::ScalarType::eU32, 2u);
+    ir::BasicType coordType3D(ir::ScalarType::eU32, 3u);
+    ir::BasicType blockType(ir::ScalarType::eU32, 4u);
+
+    ir::SsaDef srcLayout = helper.declarePushData(builder, coordType2D, offsetof(DxvkMetaBcToAstcCopy::Args, srcLayout), "src_layout");
+    ir::SsaDef dstLayout = helper.declarePushData(builder, coordType2D, offsetof(DxvkMetaBcToAstcCopy::Args, dstLayout), "dst_layout");
+    ir::SsaDef srcOffset = helper.declarePushData(builder, ir::ScalarType::eU32, offsetof(DxvkMetaBcToAstcCopy::Args, srcOffset), "src_offset");
+
+    // Each workgroup covers successive blocks of a row
+    ir::SsaDef groupX = helper.emitExtractVector(builder, compute.groupId, 0u, 1u);
+    ir::SsaDef blockX = builder.add(ir::Op::IAdd(ir::ScalarType::eU32,
+      builder.add(ir::Op::IMul(ir::ScalarType::eU32, groupX, builder.makeConstant(DxvkAstcEncoder::BlockCount))),
+      builder.add(ir::Op::UDiv(ir::ScalarType::eU32, compute.localIndex, builder.makeConstant(DxvkAstcEncoder::BlockInvocationCount)))));
+    ir::SsaDef blockCoord = builder.add(ir::Op::CompositeConstruct(coordType3D, blockX,
+      helper.emitExtractVector(builder, compute.groupId, 1u, 1u),
+      helper.emitExtractVector(builder, compute.groupId, 2u, 1u)));
+
+    ir::SsaDef srcIndex = builder.add(ir::Op::IAdd(ir::ScalarType::eU32, srcOffset,
+      flattenBufferImageCoord(builder, helper, blockCoord, ir::SsaDef(), srcLayout)));
+    ir::SsaDef dstIndex = flattenBufferImageCoord(builder, helper, blockCoord, ir::SsaDef(), dstLayout);
+
+    // Zero past the end of a row, which is a block of one color
+    ir::SsaDef isInside = builder.add(ir::Op::ULt(ir::ScalarType::eBool, blockX,
+      helper.emitExtractVector(builder, dstLayout, 0u, 1u)));
+    ir::SsaDef data = builder.add(ir::Op::BufferLoad(blockType, srv, srcIndex, 0u));
+    ir::Op blockOp(ir::Op::CompositeConstruct(blockType));
+
+    for (uint32_t i = 0u; i < 4u; i++) {
+      blockOp.addOperand(builder.add(ir::Op::Select(ir::ScalarType::eU32, isInside,
+        helper.emitExtractVector(builder, data, i, 1u), builder.makeConstant(0u))));
+    }
+
+    ir::SsaDef block = builder.add(std::move(blockOp));
+
+    DxvkBcDecoder decoder(builder, helper);
+    DxvkAstcEncoder encoder(builder, helper);
+
+    auto decode = [&] (ir::SsaDef index) {
+      return decoder.decode(VK_FORMAT_BC7_UNORM_BLOCK, block, builder.add(ir::Op::CompositeConstruct(coordType2D,
+        builder.add(ir::Op::IAnd(ir::ScalarType::eU32, index, builder.makeConstant(3u))),
+        builder.add(ir::Op::UShr(ir::ScalarType::eU32, index, builder.makeConstant(2u))))));
+    };
+
+    auto store = [&] (ir::SsaDef result) {
+      helper.emitConditionalBlock(builder, isInside);
+      builder.add(ir::Op::BufferStore(uav, dstIndex, result, 0u));
+    };
+
+    encoder.encode(compute.localIndex, decoder.getBc7Layout(block), decode, store);
+
+    return helper.buildShader(builder);
+  }
+
+
   VkPipeline DxvkMetaCopyObjects::createCopyToImagePipeline(
     const DxvkPipelineLayout*           layout,
     const util::DxvkBuiltInShaderStage& vs,
@@ -1081,6 +1157,23 @@ namespace dxvk {
 
     pipeline.pipeline = m_device->createBuiltInComputePipeline(pipeline.layout, csSpirv);
     pipeline.workgroupSize = determineWorkgroupSize(key);
+    return pipeline;
+  }
+
+
+  DxvkMetaBcToAstcCopy DxvkMetaCopyObjects::createBcToAstcCopyPipeline() {
+    static const std::array<DxvkDescriptorSetLayoutBinding, 2> bindings = {{
+      { VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT },
+      { VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT },
+    }};
+
+    DxvkMetaBcToAstcCopy pipeline = { };
+    pipeline.layout = m_device->createBuiltInPipelineLayout(0u, VK_SHADER_STAGE_COMPUTE_BIT,
+      sizeof(DxvkMetaBcToAstcCopy::Args), bindings.size(), bindings.data());
+
+    auto csSpirv = createCsCopyBcToAstc(pipeline.layout);
+
+    pipeline.pipeline = m_device->createBuiltInComputePipeline(pipeline.layout, csSpirv);
     return pipeline;
   }
 

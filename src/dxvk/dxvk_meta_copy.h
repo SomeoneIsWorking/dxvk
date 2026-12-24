@@ -238,6 +238,26 @@ namespace dxvk {
 
 
   /**
+   * \brief BC7 to ASTC buffer copy pipeline
+   *
+   * Used to encode data for images with an ASTC
+   * format on devices without BC support.
+   */
+  struct DxvkMetaBcToAstcCopy {
+    /** Shader args with the number of blocks per row and slice */
+    struct Args {
+      VkExtent2D srcLayout = { };
+      VkExtent2D dstLayout = { };
+      /** Number of blocks to skip in the source buffer view */
+      uint32_t   srcOffset = 0u;
+    };
+
+    const DxvkPipelineLayout* layout = nullptr;
+    VkPipeline pipeline = VK_NULL_HANDLE;
+  };
+
+
+  /**
    * \brief Pair of view formats for copy operation
    */
   struct DxvkMetaCopyFormats {
@@ -300,6 +320,12 @@ namespace dxvk {
     DxvkMetaPackedBufferImageCopy getPipeline(const DxvkMetaPackedBufferImageCopy::Key& key);
 
     /**
+     * \brief Gets or creates pipeline for BC7 to ASTC copies
+     * \returns Pipeline object
+     */
+    DxvkMetaBcToAstcCopy getBcToAstcCopyPipeline();
+
+    /**
      * \brief Queries color format for d->c copies
      * 
      * Returns the color format that we need to use
@@ -329,6 +355,7 @@ namespace dxvk {
     std::unordered_map<DxvkMetaImageToBufferCopy::Key, DxvkMetaImageToBufferCopy, DxvkHash, DxvkEq> m_imageBufferCopyPipelines;
 
     DxvkMetaPackedBufferImageCopy m_packedImageBufferCopyPipeline = { };
+    DxvkMetaBcToAstcCopy m_bcToAstcCopyPipeline = { };
 
     std::vector<uint32_t> createVsCopyImage(
       const DxvkPipelineLayout*           layout,
@@ -362,6 +389,9 @@ namespace dxvk {
       const DxvkPipelineLayout*           layout,
       const DxvkMetaPackedBufferImageCopy::Key& key);
 
+    std::vector<uint32_t> createCsCopyBcToAstc(
+      const DxvkPipelineLayout*           layout);
+
     VkPipeline createCopyToImagePipeline(
       const DxvkPipelineLayout*           layout,
       const util::DxvkBuiltInShaderStage& vs,
@@ -385,6 +415,8 @@ namespace dxvk {
 
     DxvkMetaPackedBufferImageCopy createPackedImageBufferCopyPipeline(
       const DxvkMetaPackedBufferImageCopy::Key& key);
+
+    DxvkMetaBcToAstcCopy createBcToAstcCopyPipeline();
 
     static std::string getName(const DxvkMetaImageCopy::Key& key, const char* type);
 

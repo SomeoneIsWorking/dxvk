@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <vector>
+
 #include <ir/ir_builder.h>
 #include <ir/ir_utils.h>
 
@@ -273,6 +276,21 @@ namespace dxvk {
             VkSampleCountFlagBits samples);
 
     /**
+     * \brief Helper to declare an array in workgroup memory
+     *
+     * \param [in,out] builder Shader builder
+     * \param [in] type Element type
+     * \param [in] count Number of elements
+     * \param [in] name Debug name
+     * \returns SSA def of the declaration
+     */
+    ir::SsaDef declareSharedArray(
+            ir::Builder&          builder,
+            ir::BasicType         type,
+            uint32_t              count,
+      const char*                 name);
+
+    /**
      * \brief Declares and loads push data parameter
      *
      * For graphics shaders, push data is unconditionally made
@@ -347,6 +365,15 @@ namespace dxvk {
       const char*                 name);
 
     /**
+     * \brief Emits barrier for workgroup memory
+     *
+     * Makes prior writes to shared arrays visible to the workgroup.
+     * \param [in,out] builder Shader builder
+     */
+    void emitWorkgroupBarrier(
+            ir::Builder&          builder);
+
+    /**
      * \brief Emits manual bound check
      *
      * \param [in,out] builder Shader builder
@@ -373,6 +400,23 @@ namespace dxvk {
     ir::SsaDef emitConditionalBlock(
             ir::Builder&          builder,
             ir::SsaDef            cond);
+
+    /**
+     * \brief Emits loop with a counter
+     *
+     * The body may move the cursor to a different block.
+     * \param [in,out] builder Shader builder
+     * \param [in] count Number of iterations, must not be zero
+     * \param [in] values Scalars that the first iteration starts with
+     * \param [in] body Emits code for an iteration, given its index and
+     *    the current values, which it replaces with those for the next one.
+     * \returns Values after the last iteration
+     */
+    std::vector<ir::SsaDef> emitLoop(
+            ir::Builder&          builder,
+            ir::SsaDef            count,
+      const std::vector<ir::SsaDef>& values,
+      const std::function<void (ir::SsaDef, std::vector<ir::SsaDef>&)>& body);
 
     /**
      * \brief Extracts given number of dimensions from a vector

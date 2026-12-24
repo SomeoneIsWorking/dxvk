@@ -7,6 +7,7 @@
 
 #include "dxvk_device.h"
 #include "dxvk_context.h"
+#include "dxvk_meta_astc_encode.h"
 
 namespace dxvk {
   
@@ -513,6 +514,12 @@ namespace dxvk {
           VkFormat              srcFormat) {
     if (!srcFormat)
       srcFormat = dstImage->info().dataFormat;
+
+    if (needsAstcEncode(*dstImage)) {
+      copyBufferToImageAstc(dstImage, dstSubresource, dstOffset, dstExtent,
+        srcBuffer, srcOffset, rowAlignment, sliceAlignment, srcFormat);
+      return;
+    }
 
     bool useFb = !formatsAreBufferCopyCompatible(dstImage->info().format, srcFormat)
               || dstImage->info().sampleCount != VK_SAMPLE_COUNT_1_BIT;
@@ -1049,7 +1056,7 @@ namespace dxvk {
 
         accessImage(DxvkCmdBuffer::InitBuffer, *image, subresources, clearLayout,
           VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, DxvkAccessOp::None);
-      } else if (bufferInfo.buffer) {
+      } else if (bufferInfo.buffer && !needsAstcEncode(*image)) {
         // If the image allocation has a buffer, use that to clear the backing storage
         // to zero. There is no strict guarantee that the image contents read zero, but
         // in practice this should be good enough and avoids having to create a very
@@ -1086,7 +1093,10 @@ namespace dxvk {
           VkExtent3D blockCount = util::computeBlockCount(extent, formatInfo->blockSize);
           VkDeviceSize dataSize = util::flattenImageExtent(blockCount) * elementSize;
 
-          auto zeroSlice = createZeroBuffer(dataSize)->getSliceInfo();
+          auto zeroBuffer = needsAstcEncode(*image)
+            ? createAstcZeroBuffer(dataSize)
+            : createZeroBuffer(dataSize);
+          auto zeroSlice = zeroBuffer->getSliceInfo();
 
           for (uint32_t level = 0; level < subresources.levelCount; level++) {
             VkOffset3D offset = VkOffset3D { 0, 0, 0 };
@@ -2776,6 +2786,11 @@ namespace dxvk {
     if (!format)
       format = image->info().dataFormat;
 
+    if (needsAstcEncode(*image)) {
+      uploadImageAstc(image, source, sourceOffset, subresourceAlignment, format);
+      return;
+    }
+
     // Always use framebuffer path for depth-stencil images since we know
     // they are writeable and can't use Vulkan transfer queues. Stencil
     // data is interleaved and needs to be decoded manually anyway.
@@ -3988,6 +4003,133 @@ namespace dxvk {
     }
 
     m_cmd->cmdEndRendering(DxvkCmdBuffer::ExecBuffer);
+
+    if (unlikely(m_features.test(DxvkContextFeature::DebugUtils)))
+      m_cmd->cmdEndDebugUtilsLabel(DxvkCmdBuffer::ExecBuffer);
+  }
+
+
+  void DxvkContext::copyBufferToImageAstc(
+    const Rc<DxvkImage>&        image,
+    const VkImageSubresourceLayers& imageSubresource,
+          VkOffset3D            imageOffset,
+          VkExtent3D            imageExtent,
+    const Rc<DxvkBuffer>&       buffer,
+          VkDeviceSize          bufferOffset,
+          VkDeviceSize          bufferRowAlignment,
+          VkDeviceSize          bufferSliceAlignment,
+          VkFormat              bufferFormat) {
+    auto dstFormatInfo = image->formatInfo();
+    auto srcFormatInfo = lookupFormatInfo(bufferFormat);
+
+    if (!getBcAstcFormat(bufferFormat)) {
+      Logger::err(str::format("DxvkContext: Cannot copy ", bufferFormat,
+        " data to ", image->info().dataFormat, " image encoded as ASTC"));
+      return;
+    }
+
+    this->endCurrentPass(true);
+    this->invalidateState();
+
+    if (unlikely(m_features.test(DxvkContextFeature::DebugUtils))) {
+      const char* dstName = image->info().debugName;
+      const char* srcName = buffer->info().debugName;
+
+      m_cmd->cmdBeginDebugUtilsLabel(DxvkCmdBuffer::ExecBuffer,
+        vk::makeLabel(0xf0dcdc, str::format("Encode image (",
+          dstName ? dstName : "unknown", ", ",
+          srcName ? srcName : "unknown", ")").c_str()));
+    }
+
+    // Block-aligned copies end at the mip edge
+    VkExtent3D mipExtent = image->mipLevelExtent(imageSubresource.mipLevel);
+    imageExtent.width = std::min(imageExtent.width, mipExtent.width - uint32_t(imageOffset.x));
+    imageExtent.height = std::min(imageExtent.height, mipExtent.height - uint32_t(imageOffset.y));
+
+    // Both formats have the same block extent, so blocks map one to one
+    VkExtent3D blockCount = util::computeBlockCount(imageExtent, srcFormatInfo->blockSize);
+    blockCount.depth = imageSubresource.layerCount;
+
+    VkDeviceSize rowPitch = blockCount.width * srcFormatInfo->elementSize;
+
+    if (bufferRowAlignment > srcFormatInfo->elementSize)
+      rowPitch = bufferRowAlignment >= rowPitch ? bufferRowAlignment : align(rowPitch, bufferRowAlignment);
+
+    VkDeviceSize slicePitch = blockCount.height * rowPitch;
+
+    if (bufferSliceAlignment > srcFormatInfo->elementSize)
+      slicePitch = bufferSliceAlignment >= slicePitch ? bufferSliceAlignment : align(slicePitch, bufferSliceAlignment);
+
+    if ((rowPitch % srcFormatInfo->elementSize) || (slicePitch % rowPitch)) {
+      Logger::err(str::format("DxvkContext: Pitches ", rowPitch, ",", slicePitch, " not supported for format ", bufferFormat));
+      return;
+    }
+
+    DxvkBufferViewKey srcViewInfo = { };
+    srcViewInfo.format = sanitizeTexelBufferFormat(bufferFormat);
+    srcViewInfo.usage = VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT;
+    srcViewInfo.offset = bufferOffset;
+    srcViewInfo.shaderOffset = true;
+    srcViewInfo.size = slicePitch * (blockCount.depth - 1u) + rowPitch * (blockCount.height - 1u)
+      + blockCount.width * srcFormatInfo->elementSize;
+
+    Rc<DxvkBufferView> srcView = buffer->createView(srcViewInfo);
+
+    // Encode into a temporary buffer since shaders cannot write the image
+    DxvkBufferCreateInfo dstInfo = { };
+    dstInfo.size = util::flattenImageExtent(blockCount) * dstFormatInfo->elementSize;
+    dstInfo.usage = VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT
+                  | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    dstInfo.stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT
+                   | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    dstInfo.access = VK_ACCESS_SHADER_WRITE_BIT
+                   | VK_ACCESS_TRANSFER_READ_BIT;
+    dstInfo.debugName = "Temp ASTC buffer";
+
+    Rc<DxvkBuffer> dstBuffer = m_device->createBuffer(dstInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+
+    DxvkBufferViewKey dstViewInfo = { };
+    dstViewInfo.format = sanitizeTexelBufferFormat(image->info().format);
+    dstViewInfo.usage = VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT;
+    dstViewInfo.offset = 0u;
+    dstViewInfo.size = dstInfo.size;
+
+    Rc<DxvkBufferView> dstView = dstBuffer->createView(dstViewInfo);
+
+    small_vector<DxvkResourceAccess, 2u> accessBatch;
+    accessBatch.emplace_back(*srcView, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
+    accessBatch.emplace_back(*dstView, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_WRITE_BIT);
+    syncResources(DxvkCmdBuffer::ExecBuffer, accessBatch.size(), accessBatch.data());
+
+    DxvkMetaBcToAstcCopy meta = m_common->metaCopy().getBcToAstcCopyPipeline();
+
+    std::array<DxvkDescriptorWrite, 2u> descriptors = { };
+
+    auto& dstDescriptor = descriptors[0u];
+    dstDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER;
+    dstDescriptor.descriptor = dstView->getDescriptor(false);
+
+    auto& srcDescriptor = descriptors[1u];
+    srcDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER;
+    srcDescriptor.descriptor = srcView->getDescriptor(false);
+
+    DxvkMetaBcToAstcCopy::Args pushArgs = { };
+    pushArgs.srcLayout = { uint32_t(rowPitch / srcFormatInfo->elementSize), uint32_t(slicePitch / rowPitch) };
+    pushArgs.dstLayout = { blockCount.width, blockCount.height };
+    pushArgs.srcOffset = m_device->getTexelBufferElementOffset(srcViewInfo);
+
+    m_cmd->cmdBindPipeline(DxvkCmdBuffer::ExecBuffer,
+      VK_PIPELINE_BIND_POINT_COMPUTE, meta.pipeline);
+
+    m_cmd->bindResources(DxvkCmdBuffer::ExecBuffer,
+      meta.layout, descriptors.size(), descriptors.data(),
+      sizeof(pushArgs), &pushArgs);
+
+    m_cmd->cmdDispatch(DxvkCmdBuffer::ExecBuffer,
+      (blockCount.width + DxvkAstcEncoder::BlockCount - 1u) / DxvkAstcEncoder::BlockCount,
+      blockCount.height, blockCount.depth);
+
+    copyBufferToImageHw(image, imageSubresource, imageOffset, imageExtent, dstBuffer, 0u, 0u, 0u);
 
     if (unlikely(m_features.test(DxvkContextFeature::DebugUtils)))
       m_cmd->cmdEndDebugUtilsLabel(DxvkCmdBuffer::ExecBuffer);
@@ -6140,6 +6282,34 @@ namespace dxvk {
         copyBufferToImageFb(image, layers,
           VkOffset3D { 0, 0, 0 }, mipExtent,
           source, sourceOffset, 0, 0, format);
+
+        sourceOffset += align(mipSize, subresourceAlignment);
+      }
+    }
+  }
+
+
+  void DxvkContext::uploadImageAstc(
+    const Rc<DxvkImage>&            image,
+    const Rc<DxvkBuffer>&           source,
+          VkDeviceSize              sourceOffset,
+          VkDeviceSize              subresourceAlignment,
+          VkFormat                  format) {
+    for (uint32_t m = 0; m < image->info().mipLevels; m++) {
+      VkExtent3D mipExtent = image->mipLevelExtent(m);
+
+      VkDeviceSize mipSize = util::computeImageDataSize(
+        format, mipExtent, image->formatInfo()->aspectMask);
+
+      for (uint32_t l = 0; l < image->info().numLayers; l++) {
+        VkImageSubresourceLayers layers = { };
+        layers.aspectMask = image->formatInfo()->aspectMask;
+        layers.mipLevel = m;
+        layers.baseArrayLayer = l;
+        layers.layerCount = 1;
+
+        copyBufferToImageAstc(image, layers, VkOffset3D { 0, 0, 0 },
+          mipExtent, source, sourceOffset, 0, 0, format);
 
         sourceOffset += align(mipSize, subresourceAlignment);
       }
@@ -9290,6 +9460,31 @@ namespace dxvk {
   }
 
 
+  Rc<DxvkBuffer> DxvkContext::createAstcZeroBuffer(
+          VkDeviceSize              size) {
+    if (!m_astcZeroBuffer || m_astcZeroBuffer->info().size < size) {
+      DxvkBufferCreateInfo bufInfo;
+      bufInfo.size    = align<VkDeviceSize>(size, 1 << 20);
+      bufInfo.usage   = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+      bufInfo.stages  = VK_PIPELINE_STAGE_TRANSFER_BIT;
+      bufInfo.access  = VK_ACCESS_TRANSFER_READ_BIT;
+      bufInfo.debugName = "ASTC zero buffer";
+
+      m_astcZeroBuffer = m_device->createBuffer(bufInfo,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+
+      constexpr auto& block = DxvkAstcEncoder::ZeroBlock;
+
+      for (VkDeviceSize i = 0u; i < bufInfo.size; i += sizeof(block))
+        std::memcpy(m_astcZeroBuffer->mapPtr(i), block.data(), sizeof(block));
+    }
+
+    m_cmd->track(m_astcZeroBuffer, DxvkAccess::Read);
+    return m_astcZeroBuffer;
+  }
+
+
   DxvkResourceBufferInfo DxvkContext::allocateSpecDataBuffer(const DxvkPipelineLayout* layout) {
     if (unlikely(!m_specBuffer)) {
       DxvkBufferCreateInfo bufInfo;
@@ -9315,14 +9510,16 @@ namespace dxvk {
   void DxvkContext::freeZeroBuffer() {
     constexpr uint64_t ZeroBufferLifetime = 4096u;
 
-    // Don't free the zero buffer if it is still kept alive by a prior
-    // submission anyway
-    if (!m_zeroBuffer || m_zeroBuffer->isInUse(DxvkAccess::Write))
-      return;
+    for (auto* buffer : { &m_zeroBuffer, &m_astcZeroBuffer }) {
+      // Don't free the zero buffer if it is still kept alive by a prior
+      // submission anyway
+      if (!*buffer || (*buffer)->isInUse(DxvkAccess::Write))
+        continue;
 
-    // Delete zero buffer if it hasn't been actively used in a while
-    if (m_zeroBuffer->getTrackId() + ZeroBufferLifetime < m_trackingId)
-      m_zeroBuffer = nullptr;
+      // Delete zero buffer if it hasn't been actively used in a while
+      if ((*buffer)->getTrackId() + ZeroBufferLifetime < m_trackingId)
+        *buffer = nullptr;
+    }
   }
 
 
@@ -10844,6 +11041,14 @@ namespace dxvk {
         vk::makeLabel(0, "capture-marker,end_capture"));
       m_frameCaptureActive = false;
     }
+  }
+
+
+  bool DxvkContext::needsAstcEncode(
+    const DxvkImage&                image) {
+    // Images that hold decoded texels are not block-compressed
+    return image.info().dataFormat
+        && image.formatInfo()->flags.test(DxvkFormatFlag::BlockCompressed);
   }
 
 

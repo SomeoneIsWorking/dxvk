@@ -259,16 +259,22 @@ namespace dxvk {
   }
 
 
+  VkFormat DxvkImage::getViewFormat(VkFormat format) const {
+    if (!m_info.dataFormat)
+      return format;
+
+    VkFormat decoded = formatInfo()->flags.test(DxvkFormatFlag::BlockCompressed)
+      ? getBcAstcFormat(format)
+      : getBcDecodedFormat(format);
+
+    return decoded ? decoded : format;
+  }
+
+
   Rc<DxvkImageView> DxvkImage::createView(
     const DxvkImageViewKey& key) {
     DxvkImageViewKey info = key;
-
-    if (m_info.dataFormat) {
-      VkFormat decoded = getBcDecodedFormat(info.format);
-
-      if (decoded)
-        info.format = decoded;
-    }
+    info.format = getViewFormat(key.format);
 
     std::unique_lock lock(m_viewMutex);
 

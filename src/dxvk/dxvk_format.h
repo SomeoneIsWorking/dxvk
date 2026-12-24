@@ -87,7 +87,7 @@ namespace dxvk {
   };
 
   /// Number of formats defined in lookup table  
-  constexpr size_t DxvkFormatCount = 157;
+  constexpr size_t DxvkFormatCount = 159;
 
   /// Format lookup table
   extern const std::array<DxvkFormatInfo, DxvkFormatCount> g_formatInfos;
@@ -151,5 +151,17 @@ namespace dxvk {
    *    if \c format is not a BC format.
    */
   VkFormat getBcDecodedFormat(VkFormat format);
+
+  /**
+   * \brief Queries the ASTC format a BC format can be encoded to
+   *
+   * Images on devices with ASTC but without BC support use this
+   * format, which has the same block size, and encode BC data on
+   * upload.
+   * \param [in] format Format
+   * \returns ASTC format, or \c VK_FORMAT_UNDEFINED if there is
+   *    none with the size and the channels of \c format.
+   */
+  VkFormat getBcAstcFormat(VkFormat format);
 
 }

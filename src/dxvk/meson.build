@@ -57,6 +57,7 @@ dxvk_src = [
   'dxvk_instance.cpp',
   'dxvk_memory.cpp',
   'dxvk_meta_blit.cpp',
+  'dxvk_meta_astc_encode.cpp',
   'dxvk_meta_bc_decode.cpp',
   'dxvk_meta_clear.cpp',
   'dxvk_meta_copy.cpp',

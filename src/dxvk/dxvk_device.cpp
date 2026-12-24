@@ -273,22 +273,29 @@ namespace dxvk {
   Rc<DxvkImage> DxvkDevice::createImage(
     const DxvkImageCreateInfo&  createInfo,
           VkMemoryPropertyFlags memoryType) {
-    VkFormat decoded = m_adapter->getDecodedImageFormat(createInfo.format);
+    VkFormat decoded = m_adapter->getDecodedImageFormat(createInfo.format, createInfo.type);
 
     if (!decoded)
       return new DxvkImage(this, createInfo, m_objects.memoryManager(), memoryType);
 
-    // The image holds decoded texels, which uploads render into
+    // The image holds decoded texels, which uploads render
+    // into, or the blocks that uploads encode them to
+    bool isAstc = lookupFormatInfo(decoded)->flags.test(DxvkFormatFlag::BlockCompressed);
+
     DxvkImageCreateInfo decodedInfo = createInfo;
     decodedInfo.dataFormat = createInfo.format;
     decodedInfo.format = decoded;
-    decodedInfo.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     decodedInfo.flags &= ~(VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT);
+
+    if (!isAstc)
+      decodedInfo.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 
     small_vector<VkFormat, 4u> viewFormats;
 
     for (uint32_t i = 0u; i < createInfo.viewFormatCount; i++) {
-      VkFormat viewFormat = getBcDecodedFormat(createInfo.viewFormats[i]);
+      VkFormat viewFormat = isAstc
+        ? getBcAstcFormat(createInfo.viewFormats[i])
+        : getBcDecodedFormat(createInfo.viewFormats[i]);
       viewFormats.push_back(viewFormat ? viewFormat : createInfo.viewFormats[i]);
     }
 

@@ -206,13 +206,16 @@ namespace dxvk {
      * \brief Queries the format images of a given format use
      *
      * Without BC support, BC images use the decoded format
-     * and their uploads decode the data.
+     * and their uploads decode the data. If the device has
+     * an ASTC format of the same size, uploads encode to it.
      * \param [in] format Requested image format
+     * \param [in] type Image type
      * \returns Decoded format, or \c VK_FORMAT_UNDEFINED
      *    if images use the requested format.
      */
     VkFormat getDecodedImageFormat(
-            VkFormat                  format) const;
+            VkFormat                  format,
+            VkImageType               type) const;
 
     /**
      * \brief Queries the format that stands in for one the device

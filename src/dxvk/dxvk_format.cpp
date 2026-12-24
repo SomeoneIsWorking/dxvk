@@ -541,6 +541,18 @@ namespace dxvk {
         DxvkFormatFlag::ColorSpaceSrgb),
       VkExtent3D { 4, 4, 1 } },
     
+    // VK_FORMAT_ASTC_4x4_UNORM_BLOCK
+    { 16, RGBA, VK_IMAGE_ASPECT_COLOR_BIT,
+      DxvkFormatFlag::BlockCompressed,
+      VkExtent3D { 4, 4, 1 } },
+
+    // VK_FORMAT_ASTC_4x4_SRGB_BLOCK
+    { 16, RGBA, VK_IMAGE_ASPECT_COLOR_BIT,
+      DxvkFormatFlags(
+        DxvkFormatFlag::BlockCompressed,
+        DxvkFormatFlag::ColorSpaceSrgb),
+      VkExtent3D { 4, 4, 1 } },
+
     // VK_FORMAT_G8B8G8R8_422_UNORM_KHR
     { 4, RGB, VK_IMAGE_ASPECT_COLOR_BIT,
       DxvkFormatFlag::BlockCompressed,
@@ -590,8 +602,9 @@ namespace dxvk {
   }};
   
   
-  const std::array<std::pair<VkFormat, VkFormat>, 7> g_formatGroups = {{
+  const std::array<std::pair<VkFormat, VkFormat>, 8> g_formatGroups = {{
     { VK_FORMAT_UNDEFINED,                  VK_FORMAT_BC7_SRGB_BLOCK                                            },
+    { VK_FORMAT_ASTC_4x4_UNORM_BLOCK,       VK_FORMAT_ASTC_4x4_SRGB_BLOCK                                       },
     { VK_FORMAT_G8B8G8R8_422_UNORM_KHR,     VK_FORMAT_B8G8R8G8_422_UNORM_KHR                                    },
     { VK_FORMAT_A4R4G4B4_UNORM_PACK16,      VK_FORMAT_A4B4G4R4_UNORM_PACK16                                     },
     { VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM,  VK_FORMAT_G8_B8R8_2PLANE_420_UNORM                                  },
@@ -661,6 +674,15 @@ namespace dxvk {
 
       default:
         return VK_FORMAT_UNDEFINED;
+    }
+  }
+
+
+  VkFormat getBcAstcFormat(VkFormat format) {
+    switch (format) {
+      case VK_FORMAT_BC7_UNORM_BLOCK: return VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
+      case VK_FORMAT_BC7_SRGB_BLOCK:  return VK_FORMAT_ASTC_4x4_SRGB_BLOCK;
+      default:                        return VK_FORMAT_UNDEFINED;
     }
   }
 

@@ -964,6 +964,7 @@ namespace dxvk {
       ENABLE_FEATURE(core.features, shaderResourceResidency, false),
       ENABLE_FEATURE(core.features, shaderResourceMinLod, false),
       ENABLE_FEATURE(core.features, tessellationShader, false),
+      ENABLE_FEATURE(core.features, textureCompressionASTC_LDR, false),
       ENABLE_FEATURE(core.features, textureCompressionBC, false),
       ENABLE_FEATURE(core.features, variableMultisampleRate, false),
       ENABLE_FEATURE(core.features, vertexPipelineStoresAndAtomics, false),
