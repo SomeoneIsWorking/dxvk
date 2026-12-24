@@ -15,6 +15,8 @@ namespace dxvk::wsi {
         "SDL3.dll"
 #elif defined(__APPLE__)
         "libSDL3.0.dylib"
+#elif defined(__ANDROID__)
+        "libSDL3.so"
 #else
         "libSDL3.so.0"
 #endif
