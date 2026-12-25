@@ -1280,6 +1280,16 @@ namespace dxvk {
     if (formatPair.first)
       format = formatPair.first;
 
+    // Android lists R8G8B8A8 only, which holds the same as the B8G8R8A8 most games ask for
+    auto isSupportedFormat = [&] (VkFormat f) {
+      return std::any_of(pSupported, pSupported + numSupported, [&] (const VkSurfaceFormatKHR& s) {
+        return s.colorSpace == colorSpace && s.format == f;
+      });
+    };
+
+    if (format == VK_FORMAT_B8G8R8A8_UNORM && !isSupportedFormat(format) && isSupportedFormat(VK_FORMAT_R8G8B8A8_UNORM))
+      format = VK_FORMAT_R8G8B8A8_UNORM;
+
     // If the desired format is supported natively, use it
     VkFormat fallback = VK_FORMAT_UNDEFINED;
 
