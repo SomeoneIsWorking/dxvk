@@ -90,6 +90,10 @@ vec4 input_to_sc_rgb(vec4 color) {
 
 
 vec4 sc_rgb_to_output(vec4 color) {
+  // A window's alpha is never shown. Some Android compositors use the one of
+  // 10-bit images even when the window is marked as opaque.
+  color.a = 1.0f;
+
   if (c_gamma) {
     // If we need to apply a gamma curve, convert to sRGB, perform
     // the lookup, and then convert back to scRGB as necessary
