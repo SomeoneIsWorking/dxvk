@@ -239,6 +239,7 @@ namespace dxvk {
 
     bool m_dfSupport;
     bool m_x4r4g4b4Support;
+    bool m_a4r4g4b4VkSupport;
     bool m_w11v11u10Support;
     bool m_d16lockableSupport;
 

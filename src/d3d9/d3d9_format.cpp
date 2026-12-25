@@ -488,6 +488,9 @@ namespace dxvk {
     // NVIDIA does not natively support any DF formats
     m_dfSupport = !isNvidia ? options.supportDFFormats : false;
     m_x4r4g4b4Support = options.supportX4R4G4B4;
+    // Mali and Maleoon drivers may lack the A4R4G4B4 of VK_EXT_4444_formats
+    m_a4r4g4b4VkSupport = CheckImageFormatSupport(adapter, VK_FORMAT_A4R4G4B4_UNORM_PACK16,
+      VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT);
     // W11V11U10 is only supported by D3D8
     m_w11v11u10Support = false;
     // Only AMD supports D16_LOCKABLE natively
@@ -510,6 +513,9 @@ namespace dxvk {
     m_d32flockableSupport = !isIntel;
     // Only Intel supports D24FS8 natively
     m_d24fs8Support = isIntel;
+
+    if (!m_a4r4g4b4VkSupport)
+      Logger::info("D3D9: VK_FORMAT_A4R4G4B4_UNORM_PACK16 -> VK_FORMAT_B4G4R4A4_UNORM_PACK16");
 
     if (!m_d24s8Support)
       Logger::info("D3D9: VK_FORMAT_D24_UNORM_S8_UINT -> VK_FORMAT_D32_SFLOAT_S8_UINT");
@@ -546,6 +552,13 @@ namespace dxvk {
 
     if (Format == D3D9Format::D24FS8 && !m_d24fs8Support)
       return D3D9_VK_FORMAT_MAPPING();
+
+    // Every Vulkan device samples B4G4R4A4. Its channels hold the bits of A, R, G and B in this order.
+    if (!m_a4r4g4b4VkSupport && mapping.Format == VK_FORMAT_A4R4G4B4_UNORM_PACK16) {
+      mapping.Format = VK_FORMAT_B4G4R4A4_UNORM_PACK16;
+      mapping.Swizzle = { VK_COMPONENT_SWIZZLE_G, VK_COMPONENT_SWIZZLE_R,
+                          VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_B };
+    }
 
     if (!m_d24s8Support && mapping.Format == VK_FORMAT_D24_UNORM_S8_UINT)
       mapping.Format = (mapping.Aspect & VK_IMAGE_ASPECT_STENCIL_BIT) ? VK_FORMAT_D32_SFLOAT_S8_UINT : VK_FORMAT_D32_SFLOAT;

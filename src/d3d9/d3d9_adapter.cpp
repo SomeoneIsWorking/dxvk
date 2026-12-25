@@ -210,6 +210,10 @@ namespace dxvk {
     if (mapping.Format == VK_FORMAT_UNDEFINED)
       return D3DERR_NOTAVAILABLE;
 
+    // A4R4G4B4 on B4G4R4A4 is read through a swizzle, which attachments do not have
+    if (rt && mapping.Format == VK_FORMAT_B4G4R4A4_UNORM_PACK16)
+      return D3DERR_NOTAVAILABLE;
+
     const bool srgb = (Usage & (D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE)) != 0;
 
     if (mapping.FormatSrgb  == VK_FORMAT_UNDEFINED && srgb)
