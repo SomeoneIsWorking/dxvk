@@ -852,21 +852,23 @@ namespace dxvk {
         } break;
 
         case spv::OpLoad: {
-          // Replace loads from the buffer with copy of the
-          // respective spec constant
+          // Replace loads from the buffer with the respective spec
+          // constant. Adreno's compiler rejects OpCopyObject of one.
           auto entry = accessChainToSpecId.find(ins.arg(3));
 
           if (entry != accessChainToSpecId.end()) {
             auto type = ins.arg(1);
             auto id = ins.arg(2);
+            auto specId = specMembers.at(entry->second).second;
 
             code.beginInsertion(ins.offset());
             code.erase(ins.length());
 
-            code.putIns(spv::OpCopyObject, 4);
+            code.putIns(spv::OpBitwiseAnd, 5);
             code.putWord(type);
             code.putWord(id);
-            code.putWord(specMembers.at(entry->second).second);
+            code.putWord(specId);
+            code.putWord(specId);
 
             iter = SpirvInstructionIterator(code.data(), code.endInsertion(), code.dwords());
             continue;
